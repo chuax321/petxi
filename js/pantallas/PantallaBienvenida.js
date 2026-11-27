@@ -15,6 +15,7 @@ class PantallaBienvenida {
           <p class="eslogan">${T.eslogan}</p>
           <p class="subtitulo">${T.subtitulo}</p>
           <ul class="beneficios">${T.beneficios.map((b) => `<li>${b}</li>`).join('')}</ul>
+          ${Componentes.redes()}
         </div>`,
       pie: `<button class="boton" data-accion="empezar">${T.botonEmpezar}</button>
         ${Instalacion.esApp() ? '' : '<button class="enlace" data-accion="instalar">Cómo instalarla en tu celular</button>'}

@@ -97,14 +97,32 @@ class Reserva {
     Reserva.actualizar();
   }
 
-  // Simula el pago y crea el paseo
+  // Simula el pago y la respuesta del paseador, paso a paso, y crea el paseo
   static confirmar() {
-    Ventana.abrir('<div class="cargando"></div><strong>Confirmando tu reserva…</strong><small>Pago simulado</small>', 'modal', true);
+    const r = estado.reserva;
+    const paseador = Catalogo.paseador(r.paseadorId).nombre;
+    const { total } = Precios.calcular(r);
+    const pasos = [   // [título, detalle, milisegundos]
+      total > 0 ? [`Procesando pago con ${Catalogo.metodoPago(r.metodoPago).nombre}…`, 'Pago simulado', 1300]
+        : ['Usando tu plan…', 'No se cobra nada', 900],
+      ['Enviando tu solicitud…', `Esperando la respuesta de ${paseador}`, 1700],
+      [`✅ ¡${paseador} aceptó!`, 'Ya va camino a tu casa', 1100],
+    ];
+    Ventana.abrir('<div class="cargando"></div><strong id="paso-titulo"></strong><small id="paso-detalle"></small>', 'modal', true);
     const sesion = estado;
-    setTimeout(() => {
-      if (sesion !== estado || estado.paseoActivo) return;   // se reinició la demo
-      Paseo.crear();
-      Navegacion.irA('recojo');
-    }, 1400);
+    const mostrar = (i) => {
+      if (sesion !== estado || estado.paseoActivo || !$('#paso-titulo')) return;   // se reinició o se cerró
+      if (i === pasos.length) {
+        Paseo.crear();
+        Navegacion.irA('recojo');
+        return;
+      }
+      const [titulo, detalle, espera] = pasos[i];
+      $('#paso-titulo').textContent = titulo;
+      $('#paso-detalle').textContent = detalle;
+      $('.cargando').hidden = i === pasos.length - 1;
+      setTimeout(() => mostrar(i + 1), espera);
+    };
+    mostrar(0);
   }
 }

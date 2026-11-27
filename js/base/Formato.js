@@ -45,6 +45,12 @@ class Formato {
     return new Date(ms).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' });
   }
 
+  // Recibe segundos y devuelve un cronómetro: 75 → "1:15"
+  static cronometro(segundos) {
+    const total = Math.max(0, Math.floor(segundos));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  }
+
   // Pasa a minúsculas y quita las tildes (sirve para comparar textos del chat)
   static sinTildes(texto) {
     return texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

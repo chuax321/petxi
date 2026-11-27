@@ -54,7 +54,8 @@ class PantallasReserva {
       contenido: `<p class="suave">Todos pasaron revisión de identidad y antecedentes.</p>
         ${lista.map((p) => Componentes.opcion('elegirPaseador', p.id, p.id === r.paseadorId,
           Componentes.fichaPaseador(p, p.distrito === distrito ? '<span class="etiqueta">En tu distrito</span>' : '')
-          + (p.id === r.paseadorId ? `<small style="margin-top:8px">${p.sobre}</small>` : ''))).join('')}`,
+          + (p.id === r.paseadorId ? `<small style="margin-top:8px">${p.sobre}</small>` : ''))
+          + Componentes.enlacePerfil(p.id)).join('')}`,
       pie: `<button class="boton" data-accion="continuarPaseador" ${r.paseadorId ? '' : 'disabled'}>
         ${r.paseadorId ? 'Continuar con ' + Catalogo.paseador(r.paseadorId).nombre : 'Elige un paseador'}</button>`,
     };

@@ -27,6 +27,7 @@ class PantallaInicio {
         ${CONFIG.tiposPaseo.map((t) => `<button class="tarjeta opcion" data-accion="reservar" data-valor="${t.id}">
             <span class="fila"><span class="emoji">${t.icono}</span><span class="crece"><strong>${t.nombre}</strong><small>${t.descripcion}</small></span>
             <span class="derecha"><span class="precio">${Formato.soles(t.precio)}</span><small>por hora</small></span></span></button>`).join('')}
+        ${Componentes.redes()}
         <h3>¿Por qué Petxi?</h3>
         <ul class="beneficios">${T.beneficios.map((b) => `<li>${b}</li>`).join('')}</ul>
         ${!Instalacion.esApp() && !estado.ocultarInstalar ? `<div class="tarjeta"><strong>📲 Instala Petxi en tu celular</strong>

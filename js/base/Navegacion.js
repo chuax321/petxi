@@ -17,11 +17,11 @@ class Navegacion {
     paseador:   { dibujar: () => PantallasReserva.paseador(), titulo: 'Elige paseador', atras: 'tipo', paso: 1, subpaso: 2 },
     precio:     { dibujar: () => PantallasReserva.precio(), titulo: 'Precio', atras: 'paseador', paso: 1, subpaso: 3 },
     pago:       { dibujar: () => PantallasReserva.pago(), titulo: 'Resumen y pago', atras: 'precio', paso: 1, subpaso: 4 },
-    recojo:     { dibujar: () => PantallasPaseo.recojo(), titulo: 'Recojo', atras: 'inicio', paso: 2 },
-    envivo:     { dibujar: () => PantallasPaseo.enVivo(), titulo: 'En vivo', atras: 'inicio', paso: 3, despues: () => Mapa.animar() },
-    fin:        { dibujar: () => PantallasPaseo.fin(), titulo: 'Resumen', atras: 'inicio', paso: 4, despues: () => Mapa.moverPerro(1) },
+    recojo:     { dibujar: () => PantallasPaseo.recojo(), titulo: 'Recojo', atras: 'inicio', paso: 2, despues: () => Seguimiento.iniciar() },
+    envivo:     { dibujar: () => PantallasPaseo.enVivo(), titulo: 'En vivo', atras: 'inicio', paso: 3, despues: () => Seguimiento.iniciar() },
+    fin:        { dibujar: () => PantallasPaseo.fin(), titulo: 'Resumen', atras: 'inicio', paso: 4 },
     paseos:     { dibujar: () => PantallasHistorial.lista(), pestana: 'paseos' },
-    detalle:    { dibujar: () => PantallasHistorial.detalle(), titulo: 'Detalle del paseo', atras: 'paseos', pestana: 'paseos', despues: () => Mapa.moverPerro(1) },
+    detalle:    { dibujar: () => PantallasHistorial.detalle(), titulo: 'Detalle del paseo', atras: 'paseos', pestana: 'paseos' },
     perfil:     { dibujar: () => PantallaPerfil.perfil(), pestana: 'perfil' },
   };
 

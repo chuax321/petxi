@@ -33,7 +33,7 @@ class PantallasHistorial {
         ${estado.paseoActivo ? Componentes.tarjetaPaseoActivo() : ''}
         ${lista.length ? `<div class="tarjeta cifras">
             <div><b>${lista.length}</b><small>Paseos</small></div>
-            <div><b>${km.toFixed(1)} km</b><small>Recorridos</small></div>
+            <div><b>${km.toFixed(2)} km</b><small>Recorridos</small></div>
             <div><b>${promedio}</b><small>Tu promedio</small></div></div>${tarjetas}`
           : `<div class="tarjeta centrado"><div class="emoji">🐾</div><strong>Aún no hay paseos terminados</strong>
              <small>Cuando termine tu primer paseo aparecerá aquí.</small>
@@ -49,10 +49,11 @@ class PantallasHistorial {
       contenido: `
         <p class="suave">${Formato.fecha(h.inicio)} · ${Formato.hora(h.inicio)} · ${Formato.limpiar(h.perros)}</p>
         <div class="tarjeta">${Componentes.fichaPaseador(p)}</div>
-        <div class="tarjeta">${Mapa.html(h.distrito)}<div style="margin-top:12px">${Componentes.cifras(h.minutos, h.km, 'En casa')}</div></div>
+        ${ReportePaseo.resumen(h)}
+        ${Calificacion.bloque(h)}
+        ${ReportePaseo.detalles(h)}
         <div class="tarjeta">${Componentes.recibo(h.lineas, h.total)}
-          <small style="margin-top:8px">${h.total > 0 ? 'Pago simulado con ' + Catalogo.metodoPago(h.metodoPago).nombre : 'Cubierto por tu plan'}</small></div>
-        ${Calificacion.bloque(h)}`,
+          <small style="margin-top:8px">${h.total > 0 ? 'Pago simulado con ' + Catalogo.metodoPago(h.metodoPago).nombre : 'Cubierto por tu plan'}</small></div>`,
       pie: h.calificacion
         ? `<button class="boton" data-accion="repetir" data-valor="${p.id}">Reservar otra vez con ${p.nombre}</button>`
         : Calificacion.boton(h),

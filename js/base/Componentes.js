@@ -103,23 +103,56 @@ class Componentes {
       <li class="total"><span>Total</span><span>${Formato.soles(total)}</span></li></ul>`;
   }
 
-  // Los tres datos del paseo: tiempo, distancia y estado
-  static cifras(minutos, km, estadoPaseo) {
-    return `<div class="cifras">
-      <div><b id="dato-tiempo">${minutos} min</b><small>Tiempo</small></div>
-      <div><b id="dato-km">${km} km</b><small>Distancia</small></div>
-      <div><b id="dato-estado">${estadoPaseo}</b><small>Estado</small></div></div>`;
+  // Tres datos en fila. Cada uno: [valor, nombre, id opcional para actualizarlo]
+  static cifras(datos) {
+    return `<div class="cifras">${datos.map(([valor, nombre, id]) =>
+      `<div><b ${id ? `id="${id}"` : ''}>${valor}</b><small>${nombre}</small></div>`).join('')}</div>`;
   }
 
   static tarjetaPaseoActivo() {
     const p = estado.paseoActivo;
     const paseador = Catalogo.paseador(p.paseadorId).nombre;
-    const titulo = {
-      encamino: `${paseador} va en camino`,
-      recogido: `${paseador} ya recogió a ${p.perros}`,
-      envivo: `Paseo en vivo: ${p.perros}`,
+    const [titulo, boton] = {
+      encamino: [`${paseador} va en camino`, 'Ver en el mapa'],
+      puerta: [`${paseador} está en tu puerta`, `Entregar a ${p.perros}`],
+      envivo: [`Paseo en vivo: ${p.perros}`, 'Ver recorrido en vivo'],
     }[p.fase];
-    return `<div class="tarjeta destacada"><strong>🐕 ${Formato.limpiar(titulo)}</strong><small>Paseo en curso · GPS incluido</small>
-      <button class="boton" data-accion="abrirPaseo">Ver paseo</button></div>`;
+    return `<div class="tarjeta destacada"><strong>🐕 ${Formato.limpiar(titulo)}</strong><small id="eta-tarjeta">${Paseo.resumen(p)}</small>
+      <button class="boton" data-accion="abrirPaseo">${Formato.limpiar(boton)}</button></div>`;
+  }
+
+  // Botones para elegir la velocidad de la simulación
+  static velocidad() {
+    const actual = Reloj.factor();
+    return `<div class="velocidad" role="group" aria-label="Velocidad de la simulación"><span>⏱️ Velocidad de la simulación</span>
+      ${CONFIG.simulacion.velocidades.map((v) => `<button type="button" class="${v.factor === actual ? 'activo' : ''}" aria-pressed="${v.factor === actual}"
+        data-accion="velocidad" data-valor="${v.factor}">${v.nombre} ×${v.factor}</button>`).join('')}</div>`;
+  }
+
+  // Botón del chat con el paseador, con el número de mensajes sin leer
+  static botonChat(texto, clase = '') {
+    return `<button class="boton ${clase}" data-accion="chat" data-valor="paseador">${texto}
+      <span class="globo" ${estado.sinLeer ? '' : 'hidden'}>${estado.sinLeer || 0}</span></button>`;
+  }
+
+  static enlacePerfil(id) {
+    return `<button type="button" class="enlace enlace-perfil" data-accion="verPaseador" data-valor="${id}">Ver perfil y reseñas</button>`;
+  }
+
+  // Botones "Síguenos": abren Instagram y TikTok fuera de la app
+  static redes(titulo = CONFIG.textos.siguenos) {
+    return `<div class="redes"><strong>${titulo}</strong><div class="dos">${CONFIG.redes.map((r) =>
+      `<a class="red ${r.id}" href="${r.url}" target="_blank" rel="noopener">${Componentes.logoRed(r.id)}
+        <span>${r.nombre}<small>${r.usuario}</small></span></a>`).join('')}</div></div>`;
+  }
+
+  // Dibujo simple del logo de cada red
+  static logoRed(id) {
+    const dibujos = {
+      instagram: `<rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.4" fill="currentColor"/>`,
+      tiktok: '<path fill="currentColor" d="M14 3h3c.3 2.3 1.8 3.9 4 4.2v3c-1.5 0-2.9-.5-4-1.3v6.4a5.8 5.8 0 1 1-5.8-5.8c.3 0 .6 0 .9.1v3.1a2.8 2.8 0 1 0 1.9 2.6z"/>',
+    };
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${dibujos[id] || ''}</svg>`;
   }
 }

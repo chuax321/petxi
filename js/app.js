@@ -35,10 +35,17 @@ const ACCIONES = {
   metodoPago:          (id)         => Reserva.elegirMetodoPago(id),
   quitarCodigo:        ()           => Referidos.quitar(),
   confirmar:           ()           => Reserva.confirmar(),
+  verPaseador:         (id)         => VentanaPaseador.abrir(id),
+  elegirDesdePerfil:   (id)         => { Ventana.cerrar(); Reserva.elegirPaseador(id); },
   // Paseo en curso
   abrirPaseo:          ()           => Paseo.abrir(),
+  entregar:            ()           => Paseo.entregar(),
+  noCoincide:          ()           => Paseo.noCoincide(),
   verEnVivo:           ()           => Paseo.verEnVivo(),
   cancelarPaseo:       ()           => Paseo.preguntarCancelar(),
+  // Simulación: velocidad y cámara del mapa
+  velocidad:           (factor)     => Reloj.cambiarVelocidad(factor),
+  camara:              ()           => Mapa.alternarCamara(),
   // Historial y calificación
   verDetalle:          (id)         => PantallasHistorial.verDetalle(id),
   estrella:            (n)          => Calificacion.marcarEstrellas(n),
@@ -47,6 +54,12 @@ const ACCIONES = {
   // Avisos, ventanas y chat
   verAvisos:           ()           => Avisos.verLista(),
   cerrarAviso:         ()           => Avisos.cerrar(),
+  // Tocar una notificación del paseo abre el paseo (o su reporte, si ya terminó)
+  abrirDesdeAviso:     ()           => {
+    Avisos.cerrar();
+    if (estado.paseoActivo) Paseo.abrir();
+    else if (estado.historial[0]) PantallasHistorial.verDetalle(estado.historial[0].id);
+  },
   cerrarCapa:          ()           => Ventana.cerrar(),
   confirmarSi:         ()           => Ventana.confirmarSi(),
   chat:                (canal)      => Chat.abrir(canal),
@@ -106,4 +119,9 @@ $('#menu').innerHTML = [['inicio', 'Inicio'], ['paseos', 'Mis paseos'], ['perfil
 Instalacion.preparar();
 Navegacion.irA(estado.usuario ? 'inicio' : 'bienvenida', 'fundido');
 setInterval(() => Paseo.motor(), 250);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) Paseo.motor(); });
+// Al volver a la app: pone al día el paseo y vuelve a dejar la pantalla encendida
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  Paseo.motor();
+  if (Seguimiento.activo()) Seguimiento.mantenerPantalla();
+});

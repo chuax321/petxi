@@ -32,6 +32,7 @@ class PantallaPerfil {
         <button class="boton secundario" data-accion="chat" data-valor="soporte">🛟 Ayuda y soporte</button>
         <button class="boton secundario" data-accion="instalar">📲 Instalar la app</button>
         <button class="boton secundario" data-accion="compartir">🔗 Compartir Petxi</button>
+        ${Componentes.redes()}
         <button class="boton peligro" data-accion="reiniciar">Reiniciar demo</button>
         <p class="nota">${CONFIG.textos.notaDemo}.<br>Tus datos se guardan solo en este celular.</p>`,
     };

@@ -8,20 +8,20 @@
 class Avisos {
   static reloj = null;   // temporizador que oculta el mensaje
 
-  // Mensaje corto que desaparece solo
-  static mostrar(titulo, detalle = '', simbolo = '🐾') {
-    $('#avisos').innerHTML = `<button class="aviso" data-accion="cerrarAviso"><span class="aviso-icono">${simbolo}</span>
+  // Mensaje corto que desaparece solo. accion: qué pasa si lo tocas (como data-accion)
+  static mostrar(titulo, detalle = '', simbolo = '🐾', accion = 'cerrarAviso', valor = '') {
+    $('#avisos').innerHTML = `<button class="aviso" data-accion="${accion}" data-valor="${valor}"><span class="aviso-icono">${simbolo}</span>
       <span><strong>${Formato.limpiar(titulo)}</strong>${detalle ? `<small>${Formato.limpiar(detalle)}</small>` : ''}</span></button>`;
     clearTimeout(Avisos.reloj);
-    Avisos.reloj = setTimeout(() => Avisos.cerrar(), 3200);
+    Avisos.reloj = setTimeout(() => Avisos.cerrar(), accion === 'cerrarAviso' ? 3200 : 4500);
   }
 
   // Notificación que además queda guardada en la campana
-  static notificar(titulo, detalle, simbolo = '🐾') {
+  static notificar(titulo, detalle, simbolo = '🐾', accion, valor) {
     estado.avisos.unshift({ titulo, detalle, simbolo, hora: Date.now(), leido: false });
     estado.avisos = estado.avisos.slice(0, 30);   // guarda solo las últimas 30
     Almacen.guardar();
-    Avisos.mostrar(titulo, detalle, simbolo);
+    Avisos.mostrar(titulo, detalle, simbolo, accion, valor);
     const contador = $('#contador');
     if (contador) {
       contador.textContent = estado.avisos.filter((a) => !a.leido).length;
@@ -31,6 +31,11 @@ class Avisos {
 
   static cerrar() {
     $('#avisos').innerHTML = '';
+  }
+
+  // Vibración corta (Android; el iPhone no la permite). Solo si ya tocaste la pantalla.
+  static vibrar() {
+    if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([180, 90, 180]);
   }
 
   // Abre la lista de la campana y marca todo como leído

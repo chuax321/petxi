@@ -27,8 +27,21 @@ class Almacen {
       plan: null,                      // plan comprado y paseos que quedan
       avisos: [],                      // notificaciones
       chats: { paseador: [], soporte: [] },
+      sinLeer: 0,                      // mensajes del paseador sin leer
+      velocidad: null,                 // velocidad de la simulación (null = la inicial)
       ocultarInstalar: false,
     };
+  }
+
+  // Un paseo guardado por la versión anterior (sin reloj) se pone al día para que no falle
+  static adaptar(datos) {
+    const p = datos.paseoActivo;
+    if (!p || p.reloj) return datos;
+    Object.assign(p, { reloj: { segundos: 0, desde: Date.now() }, pin: '4821', fotos: [],
+      avisoCerca: false, eventosAvisados: 0, llegoEn: null, puerta: null });
+    if (p.fase === 'encamino') p.creado = Date.now();
+    else Object.assign(p, { fase: 'envivo', inicio: Date.now(), horaRecojo: Date.now() });
+    return datos;
   }
 
   static cargar() {
@@ -37,7 +50,7 @@ class Almacen {
       if (guardado) {
         const datos = { ...Almacen.estadoInicial(), ...guardado };
         if (datos.reserva.negociacion?.estado === 'esperando') datos.reserva.negociacion = null;
-        return datos;
+        return Almacen.adaptar(datos);
       }
     } catch (error) { console.warn('No se pudieron leer los datos guardados', error); }
     return Almacen.estadoInicial();

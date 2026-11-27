@@ -51,7 +51,6 @@ button:disabled { cursor: default; opacity: .5; }
 @keyframes subir           { from { transform: translateY(100%); } }
 @keyframes bajar           { from { opacity: 0; transform: translateY(-120%); } }
 @keyframes girar           { to { transform: rotate(360deg); } }
-@keyframes onda            { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
 @keyframes latido          { 50% { opacity: .35; } }
 
 /* ----- Cabecera, logo y pasos ----- */
@@ -145,6 +144,16 @@ textarea.entrada { resize: none; }
 .beneficios { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 14px; list-style: none; text-align: left; }
 .beneficios li { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.08); font-size: 14.5px; }
 
+/* ----- Redes sociales ----- */
+.redes { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px; text-align: center; }
+.red { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 8px; border-radius: 16px;
+  color: #fff; text-decoration: none; text-align: left; font-size: 15px; font-weight: 800; line-height: 1.2; transition: transform .12s; }
+.red:active { transform: scale(.97); }
+.red svg { flex: none; width: 26px; height: 26px; }
+.red small { display: block; font-size: 12px; font-weight: 600; opacity: .85; }
+.red.instagram { background: linear-gradient(45deg, #F58529, #DD2A7B 55%, #8134AF); }
+.red.tiktok { background: #000; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.25); }
+
 /* ----- Resumen, pago y negociación ----- */
 .recibo { display: flex; flex-direction: column; gap: 8px; list-style: none; font-size: 15px; }
 .recibo li { display: flex; justify-content: space-between; gap: 12px; }
@@ -165,23 +174,69 @@ input[type="range"] { width: 100%; height: 36px; accent-color: var(--naranja); }
 .puntos i:nth-child(2) { animation-delay: .2s; }
 .puntos i:nth-child(3) { animation-delay: .4s; }
 
-/* ----- Recojo, mapa y paseo en vivo ----- */
-.radar { position: relative; width: 150px; height: 150px; display: grid; place-items: center; margin: 18px auto; }
-.radar::before, .radar::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--celeste); border-radius: 50%; animation: onda 1.8s ease-out infinite; }
-.radar::after { animation-delay: .9s; }
-.radar .avatar { width: 80px; height: 80px; font-size: 34px; }
+/* ----- Recojo y paseo en vivo ----- */
 .en-vivo { color: #FF6B6B; font-weight: 800; animation: latido 1.3s infinite; }
-.mapa { display: block; width: 100%; height: auto; border-radius: 16px; }
-.ruta-plan  { fill: none; stroke: #8C9AAA; stroke-width: 4; stroke-dasharray: 7 6; stroke-linejoin: round; }
-.ruta-hecha { fill: none; stroke: var(--celeste); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-#marcador circle { fill: var(--naranja); stroke: #fff; stroke-width: 3; }
-.cifras { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px; text-align: center; }
-.cifras b { display: block; font-size: 20px; white-space: nowrap; }
+.estado-paseo { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.estado-icono { width: 50px; text-align: center; font-size: 32px; }
+.cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.cifras b { display: block; font-size: 19px; white-space: nowrap; }
 .progreso { height: 8px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: #D5DCE6; }
 .progreso i { display: block; width: 0; height: 100%; background: var(--naranja); }
+.horas { margin-top: 6px; }
+.tarjeta small.siguiente { margin-top: 8px; font-weight: 700; text-align: center; }
+.velocidad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 13px; text-align: center; color: rgba(255,255,255,.75); }
+.velocidad span { grid-column: 1 / -1; }
+.velocidad button { padding: 8px 4px; border: 1.5px solid rgba(255,255,255,.25); border-radius: 99px; color: #fff; font-weight: 700; white-space: nowrap; }
+.velocidad button.activo { border-color: var(--naranja); background: var(--naranja); }
+.codigo { margin-top: 8px; font-size: 46px; font-weight: 800; letter-spacing: 4px; font-variant-numeric: tabular-nums; }
+.globo { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 4px; padding: 0 6px; border-radius: 11px;
+  background: var(--rojo); color: #fff; font-size: 12.5px; vertical-align: 2px; }
+/* En botones a media pantalla, el número va en la esquina para que no baje de línea */
+.dos .boton { position: relative; padding-left: 10px; padding-right: 10px; }
+.dos .globo { position: absolute; top: -7px; right: -4px; border: 2px solid var(--marino); }
 .bitacora { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; list-style: none; font-size: 14.5px; }
 .bitacora li { display: flex; justify-content: space-between; gap: 10px; animation: aparecer .4s; }
 .bitacora time { color: var(--gris); white-space: nowrap; }
+
+/* ----- Mapa (dibujo SVG) ----- */
+.mapa-caja { position: relative; }
+.mapa { display: block; width: 100%; height: auto; border-radius: 16px; background: #EEEDE8; }
+.mapa text { text-anchor: middle; }
+.mapa .rotulo { fill: #6C7178; stroke: #fff; stroke-width: 3px; paint-order: stroke; font-size: 10.5px; font-weight: 600; }
+.mapa .rotulo.chico { font-size: 8.5px; }
+.mapa .rotulo.mar { fill: #2F6F93; stroke: #A6D6EF; font-size: 13px; }
+.mapa .rotulo.parque { fill: #35702C; stroke: #C8E6B8; font-size: 12px; font-weight: 800; }
+.mapa .emoji-mapa { font-size: 14px; }
+.mapa .emoji-mapa.chico { font-size: 12px; }
+.mapa .emoji-mapa.grande { font-size: 16px; }
+.ruta-plan, .ruta-hecha, .ruta-llegada { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ruta-plan { stroke: #7C8CA0; stroke-width: 3px; stroke-dasharray: 1 8; }
+.ruta-hecha { stroke: var(--celeste); stroke-width: 5px; }
+.ruta-llegada { stroke: var(--azul); stroke-width: 5px; stroke-dasharray: 1 10; }
+.pin-casa, .pin circle { fill: #fff; stroke: var(--marino); stroke-width: 2; }
+.mapa .pin text { font-size: 10.5px; }
+.halo, .rumbo { fill: var(--celeste); }
+.avatar-mapa { stroke: #fff; stroke-width: 3; }
+.mapa .inicial-mapa { fill: #fff; font-size: 15px; font-weight: 800; }
+.burbuja { fill: #fff; stroke: var(--naranja); stroke-width: 2.5; }
+.mapa-gps, .mapa-boton, .mapa-escala, .mapa-nota { position: absolute; color: var(--marino); }
+.mapa-gps, .mapa-boton { top: 8px; padding: 5px 11px; border-radius: 99px; background: #fff; box-shadow: 0 2px 8px rgba(11,37,64,.25); font-size: 12px; font-weight: 800; }
+.mapa-gps { left: 8px; display: flex; align-items: center; gap: 6px; }
+.mapa-gps::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--verde); animation: latido 1.2s infinite; }
+.mapa-boton { right: 8px; }
+.mapa-escala { right: 10px; bottom: 8px; height: 13px; border: 2px solid var(--marino); border-top: 0; background: rgba(255,255,255,.85); font-size: 9.5px; font-weight: 700; line-height: 9px; text-align: center; white-space: nowrap; }
+.mapa-nota { left: 8px; bottom: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.85); color: var(--gris); font-size: 10px; }
+
+/* ----- Reporte del paseo y perfil del paseador ----- */
+.actividades { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.actividades span { padding: 6px 12px; border-radius: 99px; background: #fff; font-size: 13.5px; font-weight: 700; }
+.galeria { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.foto { display: block; width: 100%; height: auto; border-radius: 12px; }
+.vista > .enlace-perfil { align-self: flex-end; margin-top: -8px; padding: 2px 8px; font-size: 13.5px; }
+.tarjeta .enlace { display: block; margin: 8px auto 0; color: var(--azul); }
+.hoja .tarjeta { background: #fff; }
+.sobre { margin-top: 10px; font-size: 14.5px; }
+.verificaciones { display: flex; flex-direction: column; gap: 6px; list-style: none; color: var(--verde); font-size: 14.5px; font-weight: 700; }
 
 /* ----- Calificación ----- */
 .calificar { display: flex; flex-direction: column; gap: 12px; text-align: center; }
@@ -221,6 +276,9 @@ input[type="range"] { width: 100%; height: 36px; accent-color: var(--naranja); }
 .hoja > .mensajes { flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
 .msg { flex-shrink: 0; align-self: flex-start; max-width: 82%; padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: #fff; font-size: 15px; overflow-wrap: anywhere; }
 .msg.yo { align-self: flex-end; border-radius: 18px 18px 4px 18px; background: var(--naranja); color: #fff; }
+.msg time { display: block; margin-top: 2px; font-size: 11px; opacity: .65; text-align: right; }
+.msg.con-foto { width: 82%; }
+.msg .foto { margin-bottom: 6px; }
 .hoja .entrada { background: #fff; border-color: #D5DCE6; }
 .hoja .entrada:focus { border-color: var(--naranja); }
 .rapidas { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }

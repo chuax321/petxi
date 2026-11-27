@@ -24,8 +24,12 @@ class Catalogo {
     return CONFIG.planes.find((p) => p.id === id);
   }
 
+  static distrito(nombre) {
+    return CONFIG.distritos.find((d) => d.nombre === nombre) || CONFIG.distritos[0];
+  }
+
   // Zona de paseo de un distrito
   static parque(distrito) {
-    return (CONFIG.distritos.find((d) => d.nombre === distrito) || CONFIG.distritos[0]).parque;
+    return Catalogo.distrito(distrito).parque;
   }
 }
