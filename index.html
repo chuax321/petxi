@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Petxi</title>
+<meta name="description" content="Petxi, versión beta académica: paseos seguros, patitas felices. Prototipo con datos simulados.">
+
+<!-- Para "Añadir a pantalla de inicio" y verse en pantalla completa -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Petxi">
+<meta name="theme-color" content="#0B2540">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<!-- Vista previa al compartir el link (WhatsApp, etc.) -->
+<meta property="og:title" content="Petxi">
+<meta property="og:description" content="Paseos seguros, patitas felices (versión beta académica)">
+
+<!--
+  PETXI · versión beta (prototipo académico, datos simulados)
+
+  Mapa del archivo:
+    1. CONFIGURACIÓN   ← empieza a modificar aquí
+    2. ESTILOS (CSS)
+    3. ESTRUCTURA (HTML)
+    4. LÓGICA (JavaScript)
+       4.1 Utilidades          4.6 Pantallas
+       4.2 Datos guardados     4.7 Botones y formularios
+       4.3 Navegación          4.8 Motor del paseo y mapa
+       4.4 Piezas visuales     4.9 Avisos, ventanas y chat
+       4.5 Precios             4.10 Arranque
+-->
+
+<script>
+/* =====================================================================
+   1. CONFIGURACIÓN
+   Cambia aquí colores, precios, paseadores y textos.
+   Cuidado con las comas y las comillas: si falta una, la app no carga.
+   ===================================================================== */
+const CONFIG = {
+
+  marca: { parte1: 'Pet', parte2: 'xi' },       // "Pet" en blanco y "xi" en naranja
+  moneda: 'S/',
+
+  colores: {
+    marino:  '#0B2540',   // fondo
+    naranja: '#F08A3C',   // botones y paso activo
+    azul:    '#1F5FD6',   // patitas del logo
+    celeste: '#2FA8D8',   // ruta recorrida y enlaces
+    tarjeta: '#F2F4F7',   // tarjetas
+    verde:   '#2E9E5B',   // "Verificado"
+    rojo:    '#D64545',   // alertas
+    gris:    '#5B6B7F',   // texto secundario
+  },
+
+  // ---------- Tipos de paseo (precio por hora) ----------
+  tiposPaseo: [
+    { id: 'grupal', nombre: 'Paseo Grupal Estándar', precio: 22.00, icono: '🐕',
+      descripcion: 'Para perros sociables y dóciles.', limite: 'Máx. 3 perros por paseador',
+      negociable: true,  permitePlanes: true,  requiereBozal: false },
+    { id: 'individual', nombre: 'Paseo Individual Exclusivo', precio: 35.00, icono: '⭐',
+      descripcion: 'Para perros sénior, cachorros o reactivos.', limite: 'Atención exclusiva',
+      negociable: false, permitePlanes: false, requiereBozal: false },
+    { id: 'rpp', nombre: 'Razas Potencialmente Peligrosas (RPP)', precio: 47.25, icono: '🛡️',
+      descripcion: 'Paseador con experiencia. Bozal obligatorio.', limite: 'Máx. 2 perros por paseador',
+      negociable: false, permitePlanes: false, requiereBozal: true },
+  ],
+
+  // ---------- Planes (sin cargo por servicio) ----------
+  planes: [
+    { id: 'semanal', nombre: 'Plan Semanal', paseos: 5,  precio: 90.00 },
+    { id: 'mensual', nombre: 'Plan Mensual', paseos: 20, precio: 350.00 },
+  ],
+
+  // ---------- Reglas de precio ----------
+  precios: {
+    cargoServicio: 1.50,          // solo en uso ocasional
+    descuentoSegundoPerro: 0.35,  // 0.35 = 35 %
+    descuentoPrimerPaseo: 0.50,   // 0.50 = mitad de precio (1.00 = gratis)
+    descuentoReferido: 5.00,      // monto de ejemplo, en soles
+    codigosReferido: ['PATITAS', 'AMIGOPETXI'],
+  },
+
+  // ---------- Precio tipo inDrive ----------
+  negociacion: { minimo: 18.00, maximo: 25.00, paso: 0.50, sugerido: 20.00, segundosRespuesta: 1.8 },
+
+  // ---------- Paseadores ----------
+  // precioMinimo: si propones menos que esto, el paseador contraoferta.
+  paseadores: [
+    { id: 'carlos', nombre: 'Carlos M.', calificacion: 4.9, paseos: 128, distrito: 'Miraflores',
+      precioMinimo: 22.00, color: '#2FA8D8', sobre: 'Capacitado en bienestar animal y primeros auxilios caninos.' },
+    { id: 'andrea', nombre: 'Andrea R.', calificacion: 4.8, paseos: 96, distrito: 'San Isidro',
+      precioMinimo: 21.00, color: '#7A5AF8', sobre: 'Estudiante de veterinaria. Mucha paciencia con cachorros y perros sénior.' },
+    { id: 'diego', nombre: 'Diego P.', calificacion: 4.7, paseos: 64, distrito: 'Surco',
+      precioMinimo: 20.00, color: '#2E9E5B', sobre: 'Experiencia en adiestramiento y manejo de perros reactivos.' },
+  ],
+
+  // ---------- Distritos de Lima Top y su zona de paseo ----------
+  distritos: [
+    { nombre: 'Miraflores', parque: 'Malecón de Miraflores' },
+    { nombre: 'San Isidro', parque: 'Bosque El Olivar' },
+    { nombre: 'Surco',      parque: 'Parque de la Amistad' },
+    { nombre: 'San Borja',  parque: 'El Pentagonito' },
+    { nombre: 'Barranco',   parque: 'Parque Municipal' },
+    { nombre: 'La Molina',  parque: 'Parque Ecológico' },
+  ],
+
+  metodosPago: [
+    { id: 'yape',     nombre: 'Yape',     icono: '🟣' },
+    { id: 'plin',     nombre: 'Plin',     icono: '🔵' },
+    { id: 'tarjeta',  nombre: 'Tarjeta',  icono: '💳' },
+    { id: 'efectivo', nombre: 'Efectivo', icono: '💵' },
+  ],
+
+  // ---------- Tiempos de la demo ----------
+  demo: {
+    segundosEnCamino: 4,           // cuánto tarda el paseador en "recoger" al perro
+    duracionPaseoSegundos: 25,     // duración REAL del recorrido animado
+    minutosSimulados: 45,          // lo que muestra el reloj del paseo
+    kmSimulados: 1.8,              // distancia que muestra el paseo
+    duracionContratada: '1 hora',
+  },
+
+  // Ruta del mapa: M = punto inicial, H = línea horizontal, V = línea vertical
+  mapa: { ruta: 'M50 245 V150 H115 V80 H205 V150 H270 V215 H160 V245 H50' },
+
+  // Sucesos del paseo. "en" es el avance: 0 = inicio, 0.5 = mitad, 1 = final
+  eventosPaseo: [
+    { en: 0.00, texto: 'Salida desde casa 🏠',       estado: 'Paseando' },
+    { en: 0.25, texto: 'Parada en: {parque} 🌳',     estado: 'En el parque', avisar: true },
+    { en: 0.50, texto: 'Pausa para tomar agua 💧',   estado: 'Paseando',     avisar: true },
+    { en: 0.72, texto: 'De regreso a casa 🐾',       estado: 'Regresando',   avisar: true },
+    { en: 1.00, texto: 'Llegada a casa ✅',          estado: 'En casa' },
+  ],
+
+  // ---------- Textos. Las palabras entre {llaves} se reemplazan solas ----------
+  textos: {
+    eslogan: 'Paseos seguros, patitas felices',
+    subtitulo: 'Seguimiento GPS en tiempo real',
+    beneficios: [
+      '✅ Paseadores con identidad y antecedentes verificados',
+      '📡 Sigue el recorrido en vivo desde tu celular',
+      '🤝 Propón tu precio y paga desde la app',
+    ],
+    botonEmpezar: 'Empezar',
+    saludo: 'Hola, {tutor} 👋',
+    pregunta: '¿Sacamos a pasear a {perro}?',
+    botonReservar: 'Reservar paseo',
+    promoPrimerPaseo: 'Primer paseo a mitad de precio',
+    verificado: 'Verificado: identidad y antecedentes',
+    pasos: ['Reserva', 'Recojo', 'En vivo', 'Fin'],
+    recojoUnPerro: '¡{perro} ya salió a pasear!',
+    recojoDosPerros: '¡{perro} ya salieron a pasear!',
+    detalleRecojo: '{paseador} recogió a {perro} a las {hora}',
+    etiquetas: ['Puntual', 'Trato cariñoso', 'Buena comunicación', 'Ruta segura'],
+    notaDemo: 'Versión beta académica · datos y pagos simulados',
+  },
+
+  // ---------- Chat simulado: si el mensaje contiene una palabra, responde esa regla ----------
+  // Escribe las palabras clave en minúsculas y sin tildes.
+  chat: {
+    paseador: {
+      saludo: '¡Hola, {tutor}! Soy {paseador} y voy a cuidar muy bien a {perro} 🐾',
+      rapidas: ['¿Dónde están?', '¿Cómo va el paseo?', '¿Tomó agua?', 'Envíame una foto'],
+      reglas: [
+        { palabras: ['donde', 'ubicacion'],       respuesta: 'Nuestra zona de paseo: {parque} 📍. En el mapa en vivo ves dónde vamos.' },
+        { palabras: ['agua', 'sed'],              respuesta: 'Sí, llevo agua fresca y hacemos pausas 💧' },
+        { palabras: ['foto', 'video'],            respuesta: '¡Claro! En la próxima parada te mando una foto 📸' },
+        { palabras: ['como va', 'como esta'],     respuesta: '¡Todo excelente! Estamos disfrutando mucho 🐕' },
+        { palabras: ['gracias'],                  respuesta: '¡A ti por la confianza! 🙌' },
+      ],
+      porDefecto: '¡Recibido! Te mantengo al tanto 👍',
+    },
+    soporte: {
+      saludo: '¡Hola, {tutor}! Somos el soporte de Petxi (chat simulado). ¿En qué te ayudamos?',
+      rapidas: ['Verificación de paseadores', 'Métodos de pago', 'Cancelar un paseo', 'Tengo una emergencia'],
+      reglas: [
+        { palabras: ['verifica', 'antecedente', 'segur'], respuesta: 'Antes de ingresar, cada paseador pasa revisión de antecedentes, entrevista, prueba práctica y capacitación.' },
+        { palabras: ['pago', 'yape', 'plin', 'tarjeta'],  respuesta: 'Aceptamos Yape, Plin, tarjeta y efectivo. En esta demo no se cobra nada.' },
+        { palabras: ['cancel'],                           respuesta: 'Puedes cancelar sin costo antes del recojo, desde la pantalla "Recojo".' },
+        { palabras: ['emergencia', 'accidente'],          respuesta: 'En la app real, un agente te llamaría de inmediato y coordinaría con una veterinaria aliada.' },
+      ],
+      porDefecto: 'Gracias por escribir. Un agente revisará tu consulta (respuesta simulada).',
+    },
+  },
+};
+
+// Convierte los colores de CONFIG en variables CSS: --marino, --naranja, etc.
+Object.entries(CONFIG.colores).forEach(([nombre, valor]) =>
+  document.documentElement.style.setProperty('--' + nombre, valor));
+document.querySelector('meta[name="theme-color"]').content = CONFIG.colores.marino;
+</script>
+
+<style>
+/* =====================================================================
+   2. ESTILOS
+   ===================================================================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--marino); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #fff; line-height: 1.4; -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 3px solid var(--celeste); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* ----- Armazón: cabecera, contenido, pie y menú ----- */
+#app {
+  position: fixed; top: 0; left: 0; right: 0; margin: 0 auto; max-width: 480px;
+  height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  background: radial-gradient(120% 60% at 15% 0%, rgba(47,168,216,.16), transparent 60%), var(--marino);
+}
+@media (display-mode: standalone) { #app { height: 100vh; } }
+@media (min-width: 560px) and (min-height: 640px) {       /* en computadora: marco de celular */
+  html, body { background: #05101F; }
+  #app { top: 16px; height: calc(100vh - 32px); border: 6px solid #020A14; border-radius: 40px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+}
+#cabecera { flex: none; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px; }
+#cabecera:empty { display: none; }
+#pantalla { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
+#app[data-pantalla="bienvenida"] #pantalla { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+#pie { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+#pie:empty { display: none; }
+.con-menu #pie { padding-bottom: 10px; }
+#menu { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(255,255,255,.12);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+#menu button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; border-radius: 14px; font-size: 12px; color: rgba(255,255,255,.6); }
+#menu button.activo { color: var(--naranja); font-weight: 700; }
+
+/* ----- Animaciones entre pantallas ----- */
+.vista { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+.vista > * { flex-shrink: 0; }
+.vista.adelante { animation: desde-derecha .32s ease-out; }
+.vista.atras    { animation: desde-izquierda .32s ease-out; }
+.vista.fundido  { animation: aparecer .3s ease-out; }
+@keyframes desde-derecha   { from { opacity: 0; transform: translateX(36px); } }
+@keyframes desde-izquierda { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes aparecer        { from { opacity: 0; } }
+@keyframes subir           { from { transform: translateY(100%); } }
+@keyframes bajar           { from { opacity: 0; transform: translateY(-120%); } }
+@keyframes girar           { to { transform: rotate(360deg); } }
+@keyframes onda            { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+@keyframes latido          { 50% { opacity: .35; } }
+
+/* ----- Cabecera, logo y pasos ----- */
+.barra { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; }
+.barra h1 { flex: 1; text-align: center; font-size: 18px; }
+.hueco { width: 44px; }
+.icono-boton { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: rgba(255,255,255,.09); }
+.ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.contador { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  display: grid; place-items: center; background: var(--naranja); font-size: 12px; font-weight: 800; }
+.marca { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+.marca b, .marca-grande b { color: var(--naranja); }
+.caja-logo { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.18); }
+.caja-logo.grande { width: 120px; height: 120px; border-radius: 32px; }
+.patitas { width: 100%; height: 100%; fill: var(--azul); }
+.pasos { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin-top: 8px; }
+.pasos li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: rgba(255,255,255,.5); }
+.pasos li::before { content: ''; position: absolute; top: 13px; right: 50%; width: 100%; height: 2px; background: rgba(255,255,255,.16); }
+.pasos li:first-child::before { display: none; }
+.pasos span { position: relative; z-index: 1; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #1C3A5C; font-size: 13px; font-weight: 800; }
+.pasos .activo { color: #fff; font-weight: 700; }
+.pasos .activo span { background: var(--naranja); box-shadow: 0 0 0 4px rgba(240,138,60,.28); }
+.pasos .hecho { color: rgba(255,255,255,.8); }
+.pasos .hecho span { background: var(--verde); }
+.pasos .activo::before, .pasos .hecho::before { background: var(--naranja); }
+.subpasos { display: flex; gap: 6px; margin: 10px 4px 0; }
+.subpasos i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); }
+.subpasos i.on { background: var(--naranja); }
+
+/* ----- Textos ----- */
+h2 { font-size: 23px; line-height: 1.2; }
+h3 { margin-top: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.65); }
+.suave { color: rgba(255,255,255,.75); }
+.nota { font-size: 12.5px; text-align: center; color: rgba(255,255,255,.6); }
+.centrado, .tarjeta.centrado { text-align: center; }
+.centrado h2 + p { margin-top: 6px; }
+
+/* ----- Tarjetas y botones ----- */
+.tarjeta { display: block; width: 100%; padding: 16px; border-radius: 18px; background: var(--tarjeta); color: var(--marino); text-align: left; }
+.tarjeta small { display: block; font-size: 13.5px; color: var(--gris); }
+.tarjeta .nota { color: var(--gris); }
+.tarjeta.destacada { background: #FFF4EB; border: 2px solid var(--naranja); }
+.tarjeta .boton { margin-top: 12px; }
+.fila { display: flex; align-items: center; gap: 12px; }
+.fila.separada { justify-content: space-between; }
+.crece { flex: 1; min-width: 0; }
+.derecha { text-align: right; }
+.precio { font-size: 18px; font-weight: 800; white-space: nowrap; }
+.emoji { font-size: 30px; }
+.opcion { position: relative; border: 3px solid transparent; transition: transform .12s, border-color .2s; }
+.opcion.elegida { border-color: var(--naranja); }
+.opcion.elegida::after { content: '✓'; position: absolute; top: -10px; right: -6px; width: 26px; height: 26px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--naranja); color: #fff; font-size: 14px; font-weight: 800; }
+.opcion:active, .boton:active, .redondo:active, .icono-boton:active { transform: scale(.97); }
+.boton { width: 100%; min-height: 54px; padding: 12px 18px; border-radius: 16px; background: var(--naranja); color: #fff; font-size: 17px; font-weight: 700; transition: transform .12s, opacity .2s; }
+.boton.secundario { background: rgba(255,255,255,.1); border: 1.5px solid rgba(255,255,255,.25); }
+.boton.peligro { background: transparent; border: 1.5px solid var(--rojo); color: #FFA8A8; }
+.enlace { align-self: center; padding: 8px 12px; color: var(--celeste); font-weight: 700; text-decoration: underline; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.avatar { flex: none; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 21px; font-weight: 800; }
+.verificado { display: inline-block; margin-top: 6px; padding: 3px 9px; border-radius: 99px; background: rgba(46,158,91,.14); color: var(--verde); font-size: 11.5px; font-weight: 800; }
+.etiqueta { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--azul); color: #fff; font-size: 11.5px; font-weight: 700; vertical-align: 2px; }
+.interruptor { display: flex; align-items: center; gap: 12px; }
+.palanca { flex: none; position: relative; width: 52px; height: 30px; border-radius: 99px; background: #C5CDD8; transition: background .2s; }
+.palanca::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: transform .2s; }
+[aria-checked="true"] .palanca { background: var(--verde); }
+[aria-checked="true"] .palanca::after { transform: translateX(22px); }
+
+/* ----- Formularios ----- */
+form { display: flex; flex-direction: column; gap: 14px; }
+.campo { display: flex; flex-direction: column; gap: 6px; border: 0; font-size: 14px; font-weight: 700; }
+.entrada { width: 100%; min-height: 50px; padding: 12px 14px; border: 2px solid transparent; border-radius: 14px; background: var(--tarjeta); color: var(--marino); font-size: 16px; font-weight: 400; }
+.tarjeta .entrada { background: #fff; border-color: #D5DCE6; }
+.entrada:focus { outline: none; border-color: var(--naranja); }
+textarea.entrada { resize: none; }
+.fichas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ficha { position: relative; }
+.ficha input { position: absolute; opacity: 0; }
+.ficha span { display: flex; align-items: center; justify-content: center; min-height: 50px; border: 2px solid transparent; border-radius: 14px; background: rgba(255,255,255,.1); font-size: 15px; transition: background .2s; }
+.ficha input:checked + span { background: var(--naranja); }
+.ficha input:focus-visible + span { border-color: var(--celeste); }
+.error { min-height: 1.4em; color: #FFB4B4; font-size: 14px; }
+.en-linea { flex-direction: row; gap: 8px; }
+.en-linea .boton { width: auto; margin: 0; min-height: 50px; }
+
+/* ----- Bienvenida ----- */
+.bienvenida { margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.marca-grande { font-size: 64px; line-height: 1.05; letter-spacing: -2px; }
+.eslogan { font-size: 21px; font-weight: 700; }
+.subtitulo { color: var(--celeste); }
+.beneficios { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 14px; list-style: none; text-align: left; }
+.beneficios li { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.08); font-size: 14.5px; }
+
+/* ----- Resumen, pago y negociación ----- */
+.recibo { display: flex; flex-direction: column; gap: 8px; list-style: none; font-size: 15px; }
+.recibo li { display: flex; justify-content: space-between; gap: 12px; }
+.recibo li span:last-child { white-space: nowrap; font-weight: 700; }
+.recibo .descuento { color: var(--verde); }
+.recibo .total { padding-top: 10px; border-top: 2px dashed #C5CDD8; font-size: 19px; font-weight: 800; }
+.datos { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 12px; font-size: 14px; }
+.datos dt { color: var(--gris); }
+.datos dd { text-align: right; font-weight: 600; }
+.metodos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.metodos .opcion { display: flex; align-items: center; gap: 10px; padding: 14px; font-weight: 700; }
+.monto { font-size: clamp(30px, 10vw, 46px); font-weight: 800; letter-spacing: -1px; white-space: nowrap; }
+.fila.ajuste { justify-content: space-between; gap: 6px; margin: 8px 0; }
+.redondo { flex: none; width: 50px; height: 50px; border-radius: 50%; background: var(--marino); color: #fff; font-size: 28px; line-height: 1; }
+input[type="range"] { width: 100%; height: 36px; accent-color: var(--naranja); }
+.respuesta { animation: desde-izquierda .35s ease-out; }
+.puntos i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; background: var(--gris); animation: latido 1s infinite; }
+.puntos i:nth-child(2) { animation-delay: .2s; }
+.puntos i:nth-child(3) { animation-delay: .4s; }
+
+/* ----- Recojo, mapa y paseo en vivo ----- */
+.radar { position: relative; width: 150px; height: 150px; display: grid; place-items: center; margin: 18px auto; }
+.radar::before, .radar::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--celeste); border-radius: 50%; animation: onda 1.8s ease-out infinite; }
+.radar::after { animation-delay: .9s; }
+.radar .avatar { width: 80px; height: 80px; font-size: 34px; }
+.en-vivo { color: #FF6B6B; font-weight: 800; animation: latido 1.3s infinite; }
+.mapa { display: block; width: 100%; height: auto; border-radius: 16px; }
+.ruta-plan  { fill: none; stroke: #8C9AAA; stroke-width: 4; stroke-dasharray: 7 6; stroke-linejoin: round; }
+.ruta-hecha { fill: none; stroke: var(--celeste); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+#marcador circle { fill: var(--naranja); stroke: #fff; stroke-width: 3; }
+.cifras { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px; text-align: center; }
+.cifras b { display: block; font-size: 20px; white-space: nowrap; }
+.progreso { height: 8px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: #D5DCE6; }
+.progreso i { display: block; width: 0; height: 100%; background: var(--naranja); }
+.bitacora { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; list-style: none; font-size: 14.5px; }
+.bitacora li { display: flex; justify-content: space-between; gap: 10px; animation: aparecer .4s; }
+.bitacora time { color: var(--gris); white-space: nowrap; }
+
+/* ----- Calificación ----- */
+.calificar { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.estrellas { display: flex; justify-content: center; gap: 4px; }
+.estrellas button { width: 52px; height: 52px; font-size: 42px; line-height: 1; color: #C5CDD8; transition: transform .15s, color .15s; }
+.estrellas button.on { color: var(--naranja); transform: scale(1.1); }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip { padding: 8px 14px; border: 1.5px solid #C5CDD8; border-radius: 99px; font-size: 14px; font-weight: 700; }
+.chip.on { background: var(--marino); border-color: var(--marino); color: #fff; }
+.estrellitas { color: var(--naranja); letter-spacing: 1px; white-space: nowrap; }
+.estrellitas span { color: #C5CDD8; }
+.estrellitas.grandes { font-size: 30px; }
+
+/* ----- Notificaciones, ventanas y chat ----- */
+#avisos { position: absolute; z-index: 30; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 10px; right: 10px; pointer-events: none; }
+.aviso { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 18px; background: #fff; color: var(--marino);
+  text-align: left; box-shadow: 0 12px 30px rgba(0,0,0,.35); pointer-events: auto; animation: bajar .35s ease-out; }
+.aviso small { display: block; color: var(--gris); }
+.aviso-icono { font-size: 26px; }
+#capa { position: absolute; z-index: 20; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.fondo { position: absolute; inset: 0; background: rgba(3,12,24,.66); animation: aparecer .2s; }
+.hoja, .modal { position: relative; display: flex; flex-direction: column; gap: 12px; background: var(--tarjeta); color: var(--marino); }
+.hoja { max-height: 86%; overflow-y: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; animation: subir .3s ease-out; }
+.hoja > * { flex-shrink: 0; }
+.modal { margin: auto 22px; padding: 24px 20px; border-radius: 24px; text-align: center; animation: aparecer .25s; }
+.hoja .boton.secundario, .modal .boton.secundario, .tarjeta .boton.secundario { background: #E1E7EF; border: 0; color: var(--marino); }
+.hoja ol { display: flex; flex-direction: column; gap: 6px; padding-left: 20px; }
+.hoja .icono-boton { background: #E1E7EF; }
+.lista { display: flex; flex-direction: column; gap: 8px; list-style: none; }
+.lista li { display: flex; gap: 12px; padding: 12px; border-radius: 14px; background: #fff; }
+.lista small { display: block; color: var(--gris); }
+.cargando { width: 48px; height: 48px; margin: 0 auto; border: 5px solid #D5DCE6; border-top-color: var(--naranja); border-radius: 50%; animation: girar .8s linear infinite; }
+.hoja.chat { height: 82%; }
+.pestanas { display: flex; flex: 1; gap: 4px; padding: 4px; border-radius: 14px; background: #E1E7EF; }
+.pestanas button { flex: 1; padding: 8px; border-radius: 11px; font-size: 14px; font-weight: 700; }
+.pestanas button.activo { background: #fff; }
+.hoja > .mensajes { flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+.msg { flex-shrink: 0; align-self: flex-start; max-width: 82%; padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: #fff; font-size: 15px; overflow-wrap: anywhere; }
+.msg.yo { align-self: flex-end; border-radius: 18px 18px 4px 18px; background: var(--naranja); color: #fff; }
+.hoja .entrada { background: #fff; border-color: #D5DCE6; }
+.hoja .entrada:focus { border-color: var(--naranja); }
+.rapidas { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.rapidas::-webkit-scrollbar { display: none; }
+.rapidas button { flex: none; padding: 8px 14px; border: 1.5px solid #C5CDD8; border-radius: 99px; background: #fff; font-size: 13.5px; font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+}
+</style>
+</head>
+
+<body>
+<!-- =====================================================================
+     3. ESTRUCTURA
+     Solo hay un "armazón". JavaScript va cambiando lo que hay dentro.
+     ===================================================================== -->
+<div id="app">
+  <header id="cabecera"></header>
+  <main id="pantalla"></main>
+  <footer id="pie"></footer>
+  <nav id="menu" aria-label="Menú principal" hidden></nav>
+  <div id="capa" hidden></div>                        <!-- ventanas y chat -->
+  <div id="avisos" role="status" aria-live="polite"></div>   <!-- notificaciones -->
+</div>
+<noscript>Activa JavaScript para usar Petxi.</noscript>
+
+<script>
+/* =====================================================================
+   4. LÓGICA
+   ===================================================================== */
+'use strict';
+
+/* ---------- 4.1 Utilidades ---------- */
+const $ = (selector) => document.querySelector(selector);
+
+// Evita que un texto escrito por el usuario se interprete como código HTML
+const limpiar = (texto) => String(texto ?? '').replace(/[&<>"']/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Reemplaza {perro}, {paseador}, etc. dentro de un texto
+const rellenar = (plantilla, datos) => plantilla.replace(/\{(\w+)\}/g, (todo, clave) => datos[clave] ?? todo);
+
+const redondear = (n) => Math.round((n + Number.EPSILON) * 100) / 100;   // 2 decimales
+const soles = (n) => (n < 0 ? '− ' : '') + CONFIG.moneda + ' ' + Math.abs(n).toFixed(2);
+const porciento = (n) => Math.round(n * 100) + ' %';
+const hora  = (ms) => new Date(ms).toLocaleTimeString('es-PE', { hour: 'numeric', minute: '2-digit' });
+const fecha = (ms) => new Date(ms).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' });
+const sinTildes = (texto) => texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+const tipoPorId     = (id) => CONFIG.tiposPaseo.find((t) => t.id === id) || CONFIG.tiposPaseo[0];
+const paseadorPorId = (id) => CONFIG.paseadores.find((p) => p.id === id) || CONFIG.paseadores[0];
+const planPorId     = (id) => CONFIG.planes.find((p) => p.id === id);
+const parqueDe = (distrito) => (CONFIG.distritos.find((d) => d.nombre === distrito) || CONFIG.distritos[0]).parque;
+
+const esApp = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+
+/* ---------- 4.2 Datos guardados (localStorage) ---------- */
+const CLAVE = 'petxi-datos-v1';   // nombre del "cajón" donde se guarda todo
+
+function reservaNueva() {
+  return {
+    tipo: CONFIG.tiposPaseo[0].id, frecuencia: 'ocasional', dosPerros: false, bozal: false,
+    paseadorId: null, oferta: CONFIG.negociacion.sugerido, negociacion: null,
+    codigo: '', metodoPago: CONFIG.metodosPago[0].id,
+  };
+}
+
+function estadoInicial() {
+  return {
+    usuario: null,          // { tutor, perro, perro2, raza, edad, distrito }
+    reserva: reservaNueva(),// la reserva que se está armando
+    paseoActivo: null,      // el paseo en curso
+    historial: [],          // paseos terminados (con calificación)
+    plan: null,             // plan comprado y paseos que quedan
+    avisos: [],             // notificaciones
+    chats: { paseador: [], soporte: [] },
+    ocultarInstalar: false,
+  };
+}
+
+function cargar() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE));   // texto → objeto
+    if (guardado) {
+      const datos = { ...estadoInicial(), ...guardado };
+      if (datos.reserva.negociacion?.estado === 'esperando') datos.reserva.negociacion = null;
+      return datos;
+    }
+  } catch (error) { console.warn('No se pudieron leer los datos guardados', error); }
+  return estadoInicial();
+}
+
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(estado)); }  // objeto → texto
+  catch (error) { console.warn('No se pudo guardar', error); }
+}
+
+let estado = cargar();      // TODA la información de la app vive aquí
+
+
+/* ---------- 4.3 Navegación (cambiar de pantalla) ---------- */
+// dibujar: función que crea la pantalla · atras: a dónde vuelve ← · paso: indicador de progreso
+const PANTALLAS = {
+  bienvenida: { dibujar: vistaBienvenida, sinCabecera: true },
+  registro:   { dibujar: vistaRegistro,  titulo: 'Crea tu perfil',    atras: 'bienvenida' },
+  inicio:     { dibujar: vistaInicio,    pestana: 'inicio' },
+  tipo:       { dibujar: vistaTipo,      titulo: 'Tipo de paseo',     atras: 'inicio',   paso: 1, subpaso: 1 },
+  paseador:   { dibujar: vistaPaseador,  titulo: 'Elige paseador',    atras: 'tipo',     paso: 1, subpaso: 2 },
+  precio:     { dibujar: vistaPrecio,    titulo: 'Precio',            atras: 'paseador', paso: 1, subpaso: 3 },
+  pago:       { dibujar: vistaPago,      titulo: 'Resumen y pago',    atras: 'precio',   paso: 1, subpaso: 4 },
+  recojo:     { dibujar: vistaRecojo,    titulo: 'Recojo',            atras: 'inicio',   paso: 2 },
+  envivo:     { dibujar: vistaEnVivo,    titulo: 'En vivo',           atras: 'inicio',   paso: 3, despues: animarMapa },
+  fin:        { dibujar: vistaFin,       titulo: 'Resumen',           atras: 'inicio',   paso: 4, despues: () => moverPerro(1) },
+  paseos:     { dibujar: vistaPaseos,    pestana: 'paseos' },
+  detalle:    { dibujar: vistaDetalle,   titulo: 'Detalle del paseo', atras: 'paseos',   pestana: 'paseos', despues: () => moverPerro(1) },
+  perfil:     { dibujar: vistaPerfil,    pestana: 'perfil' },
+};
+
+let pantalla = 'bienvenida';   // la pantalla que se está viendo
+
+// Cambia de pantalla. animacion: 'adelante', 'atras' o 'fundido'
+function irA(nombre, animacion = 'adelante') {
+  pantalla = nombre;
+  cerrarCapa();
+  render(animacion);
+}
+
+function volver() {
+  const destino = PANTALLAS[pantalla].atras;
+  if (destino) irA(destino, 'atras');
+}
+
+// Dibuja la pantalla actual. Sin animación sirve para "refrescar" tras un cambio.
+function render(animacion = '') {
+  const info = PANTALLAS[pantalla];
+  const vista = info.dibujar();                 // { contenido, pie }
+  if (!vista) return;                           // la pantalla redirigió a otra
+
+  $('#app').dataset.pantalla = pantalla;
+  $('#app').classList.toggle('con-menu', Boolean(info.pestana));
+  $('#cabecera').innerHTML = htmlCabecera(info);
+
+  const principal = $('#pantalla');
+  const desplazamiento = principal.scrollTop;
+  principal.innerHTML = `<section class="vista ${animacion}">${vista.contenido}</section>`;
+  principal.scrollTop = animacion ? 0 : desplazamiento;
+
+  $('#pie').innerHTML = vista.pie || '';
+  $('#menu').hidden = !info.pestana;
+  document.querySelectorAll('#menu button').forEach((b) => b.classList.toggle('activo', b.dataset.valor === info.pestana));
+  if (info.despues) info.despues();
+}
+
+
+/* ---------- 4.4 Piezas visuales reutilizables ---------- */
+const icono = (trazo) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${trazo}"/></svg>`;
+const ICONOS = {
+  atras:   icono('M15 5l-7 7 7 7'),
+  cerrar:  icono('M6 6l12 12M18 6L6 18'),
+  campana: icono('M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'),
+  inicio:  icono('M4 11l8-7 8 7v9h-5v-6H9v6H4z'),
+  paseos:  icono('M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'),
+  perfil:  icono('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4.5 4-6 8-6s7 1.5 8 6'),
+};
+
+// Dibujo de las patitas (se usa en el logo y en el ícono de la app)
+const HUELLA = {
+  almohadilla: 'M50 47C66 47 81 65 78 77C75 89 62 82 50 82C38 82 25 89 22 77C19 65 34 47 50 47Z',
+  dedos: [[20, 47, 9, 12, -28], [37, 27, 9.5, 13, -9], [63, 27, 9.5, 13, 9], [80, 47, 9, 12, 28]], // x, y, ancho, alto, giro
+  posiciones: [[34, 35, -22], [66, 66, -22]],   // dos patitas: x, y, giro
+};
+
+function logoPatitas() {
+  const dedos = HUELLA.dedos.map(([x, y, rx, ry, g]) =>
+    `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${g} ${x} ${y})"/>`).join('');
+  const patas = HUELLA.posiciones.map(([x, y, g]) =>
+    `<g transform="translate(${x} ${y}) rotate(${g}) scale(.46) translate(-50 -50)"><path d="${HUELLA.almohadilla}"/>${dedos}</g>`).join('');
+  return `<svg class="patitas" viewBox="0 0 100 100" aria-hidden="true">${patas}</svg>`;
+}
+
+function htmlCabecera(info) {
+  if (info.sinCabecera) return '';
+  const sinLeer = estado.avisos.filter((a) => !a.leido).length;
+  const campana = estado.usuario
+    ? `<button class="icono-boton" data-accion="verAvisos" aria-label="Notificaciones">${ICONOS.campana}
+         <span class="contador" id="contador" ${sinLeer ? '' : 'hidden'}>${sinLeer}</span></button>`
+    : '<span class="hueco"></span>';
+
+  if (!info.atras) {   // pantallas principales: logo + campana
+    return `<div class="barra"><span class="marca"><span class="caja-logo">${logoPatitas()}</span>
+      <span>${CONFIG.marca.parte1}<b>${CONFIG.marca.parte2}</b></span></span>${campana}</div>`;
+  }
+  return `<div class="barra">
+      <button class="icono-boton" data-accion="atras" aria-label="Atrás">${ICONOS.atras}</button>
+      <h1>${info.titulo}</h1>${campana}
+    </div>${info.paso ? htmlPasos(info) : ''}`;
+}
+
+function htmlPasos({ paso, subpaso }) {
+  const lista = CONFIG.textos.pasos.map((nombre, i) => {
+    const n = i + 1;
+    const clase = n < paso ? 'hecho' : n === paso ? 'activo' : '';
+    return `<li class="${clase}"><span>${n < paso ? '✓' : n}</span>${nombre}</li>`;
+  }).join('');
+  const detalle = subpaso
+    ? `<div class="subpasos">${[1, 2, 3, 4].map((n) => `<i class="${n <= subpaso ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  return `<ol class="pasos" aria-label="Progreso">${lista}</ol>${detalle}`;
+}
+
+// Tarjeta que se puede elegir (se marca con borde naranja)
+const opcion = (accion, valor, elegida, contenido) =>
+  `<button type="button" class="tarjeta opcion ${elegida ? 'elegida' : ''}" data-accion="${accion}" data-valor="${valor}" aria-pressed="${elegida}">${contenido}</button>`;
+
+const interruptor = (accion, activo, titulo, detalle) =>
+  `<button type="button" class="tarjeta interruptor" role="switch" aria-checked="${activo}" data-accion="${accion}">
+     <span class="crece"><strong>${titulo}</strong><small>${detalle}</small></span><span class="palanca"></span></button>`;
+
+const avatar = (p) => `<span class="avatar" style="background:${p.color}">${p.nombre.charAt(0)}</span>`;
+const totalPaseos = (p) => p.paseos + estado.historial.filter((h) => h.paseadorId === p.id).length;
+
+function fichaPaseador(p, extra = '') {
+  return `<span class="fila">${avatar(p)}<span class="crece">
+      <strong>${p.nombre}</strong> ${extra}
+      <small>★ ${p.calificacion.toFixed(1)} · ${totalPaseos(p)} paseos · ${p.distrito}</small>
+      <span class="verificado">✔ ${CONFIG.textos.verificado}</span>
+    </span></span>`;
+}
+
+const htmlRecibo = (lineas, total) => `<ul class="recibo">
+    ${lineas.map((l) => `<li class="${l.clase || ''}"><span>${limpiar(l.texto)}</span><span>${soles(l.monto)}</span></li>`).join('')}
+    <li class="total"><span>Total</span><span>${soles(total)}</span></li></ul>`;
+
+const htmlCifras = (minutos, km, estadoPaseo) => `<div class="cifras">
+    <div><b id="dato-tiempo">${minutos} min</b><small>Tiempo</small></div>
+    <div><b id="dato-km">${km} km</b><small>Distancia</small></div>
+    <div><b id="dato-estado">${estadoPaseo}</b><small>Estado</small></div></div>`;
+
+// Mapa SIMULADO dibujado con SVG (no es un mapa real)
+function htmlMapa(distrito) {
+  const parque = parqueDe(distrito);
+  const ruta = CONFIG.mapa.ruta;
+  return `<svg class="mapa" viewBox="0 0 320 290" role="img" aria-label="Mapa simulado del recorrido">
+    <rect width="320" height="290" fill="#DDE8DD"/>
+    <g fill="#A9D3A0"><rect x="122" y="87" width="31" height="56" rx="6"/><rect x="167" y="87" width="31" height="56" rx="6"/></g>
+    <path d="M50 0V290 M115 0V290 M160 0V290 M205 0V290 M270 0V290 M0 80H320 M0 150H320 M0 215H320 M0 245H320"
+          stroke="#fff" stroke-width="13" fill="none"/>
+    <g font-size="15" text-anchor="middle"><text x="137" y="121">🌳</text><text x="182" y="121">🌳</text><text x="238" y="188">🌳</text><text x="82" y="188">🏢</text></g>
+    <path id="ruta" class="ruta-plan" d="${ruta}"/>
+    <path id="recorrido" class="ruta-hecha" d="${ruta}"/>
+    <text x="14" y="276" font-size="20">🏠</text>
+    <rect x="8" y="8" width="${parque.length * 7 + 36}" height="26" rx="13" fill="#fff"/>
+    <text x="18" y="26" font-size="12.5" font-weight="700" fill="#0B2540">📍 ${parque}</text>
+    <g id="marcador" transform="translate(50 245)"><circle r="15"/><text y="6" text-anchor="middle" font-size="17">🐶</text></g>
+  </svg>`;
+}
+
+
+/* ---------- 4.5 Precios ---------- */
+const tienePlan = () => Boolean(estado.plan && estado.plan.restantes > 0);
+const esPrimerPaseo = () => estado.historial.length === 0 && !estado.paseoActivo;
+// El precio se negocia solo en los tipos "negociables" y en uso ocasional
+const seNegocia = (r) => tipoPorId(r.tipo).negociable && r.frecuencia === 'ocasional';
+const precioAcordado = (r) => (r.negociacion?.estado === 'aceptada' ? r.negociacion.monto : null);
+
+// Devuelve cada línea del detalle y el total
+function calcularPrecio(r) {
+  if (r.frecuencia === 'usarPlan') {
+    return { lineas: [{ texto: 'Paseo incluido en tu plan', monto: 0 }], total: 0 };
+  }
+  const reglas = CONFIG.precios;
+  const tipo = tipoPorId(r.tipo);
+  const plan = planPorId(r.frecuencia);        // undefined si es un solo paseo
+  const lineas = [];
+  const agregar = (texto, monto, clase) => lineas.push({ texto, monto: redondear(monto), clase });
+
+  // 1) Precio base: el del plan, el acordado con el paseador o el de lista
+  const base = plan ? plan.precio : (precioAcordado(r) ?? tipo.precio);
+  agregar(plan ? `${plan.nombre} (${plan.paseos} paseos)` : `${tipo.nombre} · 1 hora`, base);
+
+  // 2) Segundo perro con descuento
+  let paseo = base;
+  if (r.dosPerros) {
+    const segundo = redondear(base * (1 - reglas.descuentoSegundoPerro));
+    agregar(`Segundo perro (${porciento(reglas.descuentoSegundoPerro)} dto.)`, segundo);
+    paseo = redondear(base + segundo);
+  }
+
+  // 3) Promoción del primer paseo (no aplica a planes)
+  let rebaja = 0;
+  if (!plan && esPrimerPaseo()) {
+    rebaja = redondear(paseo * reglas.descuentoPrimerPaseo);
+    agregar(CONFIG.textos.promoPrimerPaseo, -rebaja, 'descuento');
+  }
+
+  // 4) Código de referido (nunca descuenta más de lo que cuesta el paseo)
+  if (r.codigo) agregar(`Código ${r.codigo}`, -Math.min(reglas.descuentoReferido, paseo - rebaja), 'descuento');
+
+  // 5) Cargo por servicio: solo en uso ocasional
+  if (plan) agregar('Cargo por servicio (incluido en el plan)', 0);
+  else agregar('Cargo por servicio de la app', reglas.cargoServicio);
+
+  const total = redondear(Math.max(0, lineas.reduce((suma, l) => suma + l.monto, 0)));
+  return { lineas, total };
+}
+
+const miCodigo = () => 'PETXI-' + (sinTildes(estado.usuario.tutor).split(' ')[0].replace(/[^a-z0-9]/g, '') || 'amigo').toUpperCase();
+const nombresPerros = (dos) => (dos ? `${estado.usuario.perro} y ${estado.usuario.perro2.trim()}` : estado.usuario.perro);
+
+
+/* ---------- 4.6 Pantallas ---------- */
+// Cada función devuelve { contenido, pie } en HTML
+
+function vistaBienvenida() {
+  const T = CONFIG.textos;
+  return {
+    contenido: `<div class="bienvenida">
+        <div class="caja-logo grande">${logoPatitas()}</div>
+        <h1 class="marca-grande">${CONFIG.marca.parte1}<b>${CONFIG.marca.parte2}</b></h1>
+        <p class="eslogan">${T.eslogan}</p>
+        <p class="subtitulo">${T.subtitulo}</p>
+        <ul class="beneficios">${T.beneficios.map((b) => `<li>${b}</li>`).join('')}</ul>
+      </div>`,
+    pie: `<button class="boton" data-accion="empezar">${T.botonEmpezar}</button>
+      ${esApp() ? '' : '<button class="enlace" data-accion="instalar">Cómo instalarla en tu celular</button>'}
+      <p class="nota">${T.notaDemo}</p>`,
+  };
+}
+
+function vistaRegistro() {
+  return {
+    contenido: `<h2>Cuéntanos de ustedes 🐾</h2>
+      <form id="form-registro" data-form="registro" novalidate>
+        <label class="campo">Tu nombre
+          <input class="entrada" name="tutor" maxlength="24" autocomplete="given-name" placeholder="Ej.: Camila"></label>
+        <label class="campo">Nombre de tu perro
+          <input class="entrada" name="perro" maxlength="18" autocomplete="off" placeholder="Ej.: Luna"></label>
+        <fieldset class="campo"><legend>Tu distrito (Lima Top)</legend>
+          <div class="fichas">${CONFIG.distritos.map((d) =>
+            `<label class="ficha"><input type="radio" name="distrito" value="${d.nombre}"><span>${d.nombre}</span></label>`).join('')}</div>
+        </fieldset>
+        <p class="error" id="error-form" role="alert"></p>
+      </form>
+      <p class="nota">Tus datos se guardan solo en este celular.</p>`,
+    pie: '<button class="boton" type="submit" form="form-registro">Crear mi perfil</button>',
+  };
+}
+
+function tarjetaPaseoActivo() {
+  const p = estado.paseoActivo;
+  const paseador = paseadorPorId(p.paseadorId).nombre;
+  const titulo = {
+    encamino: `${paseador} va en camino`,
+    recogido: `${paseador} ya recogió a ${p.perros}`,
+    envivo: `Paseo en vivo: ${p.perros}`,
+  }[p.fase];
+  return `<div class="tarjeta destacada"><strong>🐕 ${limpiar(titulo)}</strong><small>Paseo en curso · GPS incluido</small>
+    <button class="boton" data-accion="abrirPaseo">Ver paseo</button></div>`;
+}
+
+function vistaInicio() {
+  const u = estado.usuario;
+  if (!u) return irA('bienvenida', 'fundido');
+  const T = CONFIG.textos;
+  const porCalificar = estado.historial.find((h) => !h.calificacion);
+  return {
+    contenido: `
+      <div><h2>${limpiar(rellenar(T.saludo, u))}</h2>
+        <p class="suave">${limpiar(rellenar(T.pregunta, u))} · ${u.distrito}</p></div>
+      ${estado.paseoActivo ? tarjetaPaseoActivo() : `<button class="boton" data-accion="reservar">🐾 ${T.botonReservar}</button>`}
+      ${porCalificar ? `<div class="tarjeta destacada"><strong>⭐ Falta tu calificación</strong>
+          <small>¿Cómo estuvo el paseo con ${paseadorPorId(porCalificar.paseadorId).nombre}?</small>
+          <button class="boton" data-accion="verDetalle" data-valor="${porCalificar.id}">Calificar ahora</button></div>` : ''}
+      ${esPrimerPaseo() ? `<div class="tarjeta fila"><span class="emoji">🎉</span><span class="crece">
+          <strong>${T.promoPrimerPaseo}</strong><small>Se aplica solo en tu primer paseo suelto.</small></span></div>` : ''}
+      ${tienePlan() ? `<div class="tarjeta fila"><span class="emoji">📅</span><span class="crece">
+          <strong>${estado.plan.nombre}</strong><small>Te quedan ${estado.plan.restantes} de ${estado.plan.total} paseos.</small></span></div>` : ''}
+      <h3>Servicios</h3>
+      ${CONFIG.tiposPaseo.map((t) => `<button class="tarjeta opcion" data-accion="reservar" data-valor="${t.id}">
+          <span class="fila"><span class="emoji">${t.icono}</span><span class="crece"><strong>${t.nombre}</strong><small>${t.descripcion}</small></span>
+          <span class="derecha"><span class="precio">${soles(t.precio)}</span><small>por hora</small></span></span></button>`).join('')}
+      <h3>¿Por qué Petxi?</h3>
+      <ul class="beneficios">${T.beneficios.map((b) => `<li>${b}</li>`).join('')}</ul>
+      ${!esApp() && !estado.ocultarInstalar ? `<div class="tarjeta"><strong>📲 Instala Petxi en tu celular</strong>
+          <small>Ábrela a pantalla completa, como una app.</small>
+          <div class="dos"><button class="boton" data-accion="instalar">Ver cómo</button>
+          <button class="boton secundario" data-accion="ocultarInstalar">Ahora no</button></div></div>` : ''}
+      <p class="nota">${T.notaDemo}</p>`,
+  };
+}
+
+function vistaTipo() {
+  if (!estado.usuario) return irA('bienvenida', 'fundido');
+  const r = estado.reserva;
+  const tipo = tipoPorId(r.tipo);
+  const reglas = CONFIG.precios;
+
+  // Opciones de frecuencia disponibles para el tipo elegido
+  const frecuencias = [];
+  if (tienePlan() && estado.plan.tipo === tipo.id) {
+    frecuencias.push(['usarPlan', `Usar mi ${estado.plan.nombre}`, `Te quedan ${estado.plan.restantes} paseos`, 0]);
+  }
+  frecuencias.push(['ocasional', 'Un solo paseo', `Uso ocasional · + ${soles(reglas.cargoServicio)} de servicio`, tipo.precio]);
+  if (tipo.permitePlanes && !tienePlan()) {
+    CONFIG.planes.forEach((p) => frecuencias.push([p.id, p.nombre,
+      `${p.paseos} paseos · ${soles(p.precio / p.paseos)} c/u · sin cargo por servicio`, p.precio]));
+  }
+  const conPlanes = CONFIG.tiposPaseo.filter((t) => t.permitePlanes).map((t) => t.nombre).join(', ');
+
+  return {
+    contenido: `
+      ${interruptor('dosPerros', r.dosPerros, 'Tengo 2 perros', `${porciento(reglas.descuentoSegundoPerro)} de descuento en el segundo perro`)}
+      ${r.dosPerros ? `<label class="campo">Nombre del segundo perro
+          <input class="entrada" data-campo="perro2" maxlength="18" autocomplete="off" placeholder="Ej.: Max" value="${limpiar(estado.usuario.perro2)}"></label>` : ''}
+      <h3>Tipo de paseo</h3>
+      ${CONFIG.tiposPaseo.map((t) => opcion('elegirTipo', t.id, t.id === r.tipo, `
+          <span class="fila"><span class="emoji">${t.icono}</span><span class="crece"><strong>${t.nombre}</strong>
+            <small>${t.descripcion}</small><small><b>${t.limite}</b></small></span>
+          <span class="derecha"><span class="precio">${soles(t.precio)}</span><small>por hora</small></span></span>`)).join('')}
+      ${tipo.requiereBozal ? interruptor('bozal', r.bozal, 'Mi perro usará bozal', 'Obligatorio para razas potencialmente peligrosas') : ''}
+      <h3>Frecuencia</h3>
+      ${frecuencias.map(([id, nombre, detalle, precio]) => opcion('elegirFrecuencia', id, id === r.frecuencia, `
+          <span class="fila"><span class="crece"><strong>${nombre}</strong><small>${detalle}</small></span><span class="precio">${soles(precio)}</span></span>`)).join('')}
+      ${tipo.permitePlanes ? '' : `<p class="nota">Los planes semanal y mensual aplican a: ${conPlanes}.</p>`}`,
+    pie: `<button class="boton" data-accion="continuarTipo">Continuar · aprox. ${soles(calcularPrecio(r).total)}</button>`,
+  };
+}
+
+function vistaPaseador() {
+  const r = estado.reserva;
+  const distrito = estado.usuario.distrito;
+  // Primero los paseadores de tu distrito
+  const lista = [...CONFIG.paseadores].sort((a, b) => (b.distrito === distrito) - (a.distrito === distrito));
+  return {
+    contenido: `<p class="suave">Todos pasaron revisión de identidad y antecedentes.</p>
+      ${lista.map((p) => opcion('elegirPaseador', p.id, p.id === r.paseadorId,
+        fichaPaseador(p, p.distrito === distrito ? '<span class="etiqueta">En tu distrito</span>' : '')
+        + (p.id === r.paseadorId ? `<small style="margin-top:8px">${p.sobre}</small>` : ''))).join('')}`,
+    pie: `<button class="boton" data-accion="continuarPaseador" ${r.paseadorId ? '' : 'disabled'}>
+      ${r.paseadorId ? 'Continuar con ' + paseadorPorId(r.paseadorId).nombre : 'Elige un paseador'}</button>`,
+  };
+}
+
+function vistaPrecio() {
+  const r = estado.reserva;
+  if (!r.paseadorId) return irA('paseador', 'atras');
+  const p = paseadorPorId(r.paseadorId);
+  const tipo = tipoPorId(r.tipo);
+  const tarjeta = `<div class="tarjeta">${fichaPaseador(p)}</div>`;
+  const continuar = '<button class="boton" data-accion="continuarPrecio">Continuar al pago</button>';
+
+  // Caso A: precio fijo (planes y paseos especiales)
+  if (!seNegocia(r)) {
+    const plan = planPorId(r.frecuencia);
+    const [titulo, monto, motivo] = r.frecuencia === 'usarPlan'
+      ? ['Incluido en tu plan', 0, 'Este paseo ya está pagado con tu plan.']
+      : plan ? ['Precio del plan', plan.precio, 'Los planes tienen precio fijo y no pagan cargo por servicio.']
+      : ['Tarifa fija por hora', tipo.precio, 'Este servicio requiere atención y experiencia especial, por eso no se negocia.'];
+    return {
+      contenido: `${tarjeta}<div class="tarjeta centrado"><small>${titulo}</small><div class="monto">${soles(monto)}</div><small>${motivo}</small></div>`,
+      pie: continuar,
+    };
+  }
+
+  // Caso B: precio tipo inDrive
+  const { minimo, maximo, paso } = CONFIG.negociacion;
+  r.oferta = Math.min(maximo, Math.max(minimo, r.oferta));
+  const fase = r.negociacion?.estado;
+  const nota = r.dosPerros
+    ? `<p class="nota">Propones el precio del primer perro. El segundo tiene ${porciento(CONFIG.precios.descuentoSegundoPerro)} de descuento.</p>` : '';
+
+  if (!fase) {
+    return {
+      contenido: `${tarjeta}
+        <div class="tarjeta centrado"><strong>¿Cuánto propones por 1 hora?</strong>
+          <div class="fila ajuste">
+            <button class="redondo" data-accion="ajustar" data-valor="-1" aria-label="Bajar precio">−</button>
+            <div class="monto" id="monto">${soles(r.oferta)}</div>
+            <button class="redondo" data-accion="ajustar" data-valor="1" aria-label="Subir precio">+</button>
+          </div>
+          <input type="range" id="rango" data-campo="oferta" min="${minimo}" max="${maximo}" step="${paso}" value="${r.oferta}" aria-label="Precio propuesto">
+          <div class="fila separada"><small>Mín. ${soles(minimo)}</small><small>Máx. ${soles(maximo)}</small></div>
+          <small>Tarifa de referencia: ${soles(tipo.precio)}</small>
+        </div>${nota}`,
+      pie: '<button class="boton" data-accion="enviarPropuesta">Enviar propuesta</button>',
+    };
+  }
+
+  const respuestas = {
+    esperando: `<div class="tarjeta respuesta"><strong>${p.nombre} está revisando tu propuesta de ${soles(r.oferta)}</strong>
+        <div class="puntos"><i></i><i></i><i></i></div></div>`,
+    contraoferta: `<div class="tarjeta destacada respuesta centrado"><strong>🔁 ${p.nombre} te hace una contraoferta</strong>
+        <div class="monto">${soles(r.negociacion.monto || 0)}</div><small>Tú propusiste ${soles(r.oferta)}</small></div>`,
+    aceptada: `<div class="tarjeta destacada respuesta centrado"><strong>✅ ¡Trato hecho! ${p.nombre} aceptó</strong>
+        <div class="monto">${soles(r.negociacion.monto || 0)}</div><small>por 1 hora de paseo</small></div>`,
+  };
+  const pies = {
+    esperando: '<button class="boton" disabled>Esperando respuesta…</button>',
+    contraoferta: `<button class="boton" data-accion="aceptarContraoferta">Aceptar ${soles(r.negociacion.monto || 0)}</button>
+        <button class="boton secundario" data-accion="otraPropuesta">Proponer otro monto</button>`,
+    aceptada: `${continuar}<button class="enlace" data-accion="otraPropuesta">Cambiar propuesta</button>`,
+  };
+  return { contenido: tarjeta + respuestas[fase] + nota, pie: pies[fase] };
+}
+
+function vistaPago() {
+  const r = estado.reserva;
+  if (!r.paseadorId) return irA('paseador', 'atras');
+  if (seNegocia(r) && precioAcordado(r) === null) return irA('precio', 'atras');
+  const p = paseadorPorId(r.paseadorId);
+  const { lineas, total } = calcularPrecio(r);
+
+  return {
+    contenido: `
+      <div class="tarjeta">${fichaPaseador(p)}
+        <dl class="datos">
+          <dt>Servicio</dt><dd>${tipoPorId(r.tipo).nombre}</dd>
+          <dt>Pasea</dt><dd>${limpiar(nombresPerros(r.dosPerros))}</dd>
+          <dt>Recojo</dt><dd>En tu domicilio · ${estado.usuario.distrito}</dd>
+          <dt>Seguimiento</dt><dd>📡 GPS incluido</dd>
+        </dl></div>
+      <div class="tarjeta">${htmlRecibo(lineas, total)}</div>
+      ${r.frecuencia === 'usarPlan' ? '' : r.codigo
+        ? `<div class="tarjeta fila"><span class="crece"><strong>🎁 Código ${limpiar(r.codigo)} aplicado</strong></span>
+             <button class="chip" data-accion="quitarCodigo">Quitar</button></div>`
+        : `<form data-form="referido" class="en-linea">
+             <input class="entrada" name="codigo" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Código de referido" aria-label="Código de referido">
+             <button class="boton secundario">Aplicar</button></form>
+           <p class="nota">Código para probar: ${CONFIG.precios.codigosReferido[0]}</p>`}
+      ${total > 0 ? `<h3>Método de pago</h3>
+        <div class="metodos">${CONFIG.metodosPago.map((m) => opcion('metodoPago', m.id, m.id === r.metodoPago,
+          `<span>${m.icono}</span>${m.nombre}`)).join('')}</div>
+        <p class="nota">Pago simulado: no se cobra nada ni se piden datos bancarios.</p>` : ''}`,
+    pie: `<button class="boton" data-accion="confirmar">Confirmar reserva${total > 0 ? ' · ' + soles(total) : ''}</button>`,
+  };
+}
+
+function vistaRecojo() {
+  const p = estado.paseoActivo;
+  if (!p) return irA('inicio', 'fundido');
+  const paseador = paseadorPorId(p.paseadorId);
+  const chat = `<button class="boton secundario" data-accion="chat" data-valor="paseador">💬 Chat con ${paseador.nombre}</button>`;
+
+  if (p.fase === 'encamino') {
+    return {
+      contenido: `<div class="radar">${avatar(paseador)}</div>
+        <div class="centrado"><h2>${paseador.nombre} va en camino</h2>
+          <p class="suave">Recogerá a ${limpiar(p.perros)} en tu domicilio de ${p.distrito}.</p></div>
+        <div class="tarjeta"><strong>✅ Reserva confirmada</strong>
+          <small>${p.total > 0 ? soles(p.total) + ' · ' + nombreMetodo(p.metodoPago) : 'Incluido en tu plan'}</small></div>
+        ${chat}<button class="enlace" data-accion="cancelarPaseo">Cancelar reserva</button>`,
+      pie: '<button class="boton" disabled>Esperando el recojo…</button>',
+    };
+  }
+  const datos = datosPaseo(p);
+  const titulo = rellenar(p.dosPerros ? CONFIG.textos.recojoDosPerros : CONFIG.textos.recojoUnPerro, datos);
+  return {
+    contenido: `
+      <div class="tarjeta destacada respuesta"><h2>🔔 ${limpiar(titulo)}</h2>
+        <small>${limpiar(rellenar(CONFIG.textos.detalleRecojo, datos))}</small></div>
+      <div class="tarjeta">${fichaPaseador(paseador)}</div>
+      <div class="tarjeta"><p>📡 <strong>GPS activado</strong></p><p>🕔 Duración: ${CONFIG.demo.duracionContratada}</p></div>
+      ${chat}`,
+    pie: '<button class="boton" data-accion="verEnVivo">Ver recorrido en vivo</button>',
+  };
+}
+
+function vistaEnVivo() {
+  const p = estado.paseoActivo;
+  if (!p || p.fase !== 'envivo') return irA('inicio', 'fundido');
+  const paseador = paseadorPorId(p.paseadorId);
+  return {
+    contenido: `
+      <div class="fila separada"><span class="en-vivo">● EN VIVO</span><span class="suave">${limpiar(p.perros)} · ${paseador.nombre}</span></div>
+      <div class="tarjeta">${htmlMapa(p.distrito)}
+        <div style="margin-top:12px">${htmlCifras(0, '0.0', 'Paseando')}</div>
+        <div class="progreso"><i id="barra-avance"></i></div></div>
+      <div class="dos">
+        <button class="boton" data-accion="chat" data-valor="paseador">💬 Paseador</button>
+        <button class="boton secundario" data-accion="chat" data-valor="soporte">🛟 Soporte</button></div>
+      <div class="tarjeta"><strong>Novedades del paseo</strong><ul class="bitacora" id="bitacora"></ul></div>
+      <p class="nota">Recorrido simulado y acelerado para la demostración.</p>`,
+  };
+}
+
+function bloqueCalificacion(h) {
+  if (h.calificacion) {
+    return `<div class="tarjeta centrado"><strong>Tu calificación</strong>
+      <div class="estrellitas grandes">${'★'.repeat(h.calificacion)}<span>${'★'.repeat(5 - h.calificacion)}</span></div>
+      ${h.etiquetas.length ? `<small>${h.etiquetas.join(' · ')}</small>` : ''}
+      ${h.comentario ? `<p>“${limpiar(h.comentario)}”</p>` : ''}</div>`;
+  }
+  if (borrador.id !== h.id) borrador = { id: h.id, estrellas: 0, etiquetas: [], comentario: '' };
+  return `<div class="tarjeta calificar"><strong>¿Cómo estuvo el paseo con ${paseadorPorId(h.paseadorId).nombre}?</strong>
+    <div class="estrellas" role="group" aria-label="Estrellas">${[1, 2, 3, 4, 5].map((n) =>
+      `<button type="button" class="${n <= borrador.estrellas ? 'on' : ''}" data-accion="estrella" data-valor="${n}" aria-label="${n} estrellas">★</button>`).join('')}</div>
+    <div class="chips">${CONFIG.textos.etiquetas.map((t) =>
+      `<button type="button" class="chip ${borrador.etiquetas.includes(t) ? 'on' : ''}" data-accion="etiqueta" data-valor="${t}">${t}</button>`).join('')}</div>
+    <textarea class="entrada" data-campo="comentario" rows="3" maxlength="200" placeholder="Comentario (opcional)" aria-label="Comentario">${limpiar(borrador.comentario)}</textarea>
+  </div>`;
+}
+
+const botonCalificar = (h) =>
+  `<button class="boton" data-accion="enviarCalificacion" data-valor="${h.id}" ${borrador.estrellas ? '' : 'disabled'}>
+     ${borrador.estrellas ? 'Enviar calificación' : 'Toca las estrellas para calificar'}</button>`;
+
+function vistaFin() {
+  const h = estado.historial.find((x) => x.id === paseoVisto) || estado.historial[0];
+  if (!h) return irA('inicio', 'fundido');
+  return {
+    contenido: `
+      <div class="fila separada"><strong>✅ Paseo finalizado</strong><span class="suave">${limpiar(h.perros)} · ${paseadorPorId(h.paseadorId).nombre}</span></div>
+      <div class="tarjeta">${htmlMapa(h.distrito)}<div style="margin-top:12px">${htmlCifras(h.minutos, h.km, 'En casa')}</div></div>
+      ${bloqueCalificacion(h)}`,
+    pie: h.calificacion
+      ? '<button class="boton" data-accion="pestana" data-valor="inicio">Volver al inicio</button>'
+      : `${botonCalificar(h)}<button class="enlace" data-accion="pestana" data-valor="inicio">Calificar después</button>`,
+  };
+}
+
+function vistaPaseos() {
+  const lista = estado.historial;
+  const calificados = lista.filter((h) => h.calificacion);
+  const km = lista.reduce((suma, h) => suma + h.km, 0);
+  const promedio = calificados.length
+    ? (calificados.reduce((s, h) => s + h.calificacion, 0) / calificados.length).toFixed(1) + ' ★' : '—';
+
+  const tarjetas = lista.map((h) => {
+    const p = paseadorPorId(h.paseadorId);
+    return `<button class="tarjeta opcion" data-accion="verDetalle" data-valor="${h.id}"><span class="fila">${avatar(p)}
+      <span class="crece"><strong>${p.nombre}</strong><small>${fecha(h.inicio)} · ${hora(h.inicio)}</small>
+        <small>${tipoPorId(h.tipo).nombre} · ${limpiar(h.perros)}</small></span>
+      <span class="derecha"><span class="precio">${h.frecuencia === 'usarPlan' ? 'Plan' : soles(h.total)}</span>
+        <small>${h.calificacion ? `<span class="estrellitas">${'★'.repeat(h.calificacion)}</span>` : '<b>Calificar</b>'}</small></span></span></button>`;
+  }).join('');
+
+  return {
+    contenido: `<h2>Mis paseos</h2>
+      ${estado.paseoActivo ? tarjetaPaseoActivo() : ''}
+      ${lista.length ? `<div class="tarjeta cifras">
+          <div><b>${lista.length}</b><small>Paseos</small></div>
+          <div><b>${km.toFixed(1)} km</b><small>Recorridos</small></div>
+          <div><b>${promedio}</b><small>Tu promedio</small></div></div>${tarjetas}`
+        : `<div class="tarjeta centrado"><div class="emoji">🐾</div><strong>Aún no hay paseos terminados</strong>
+           <small>Cuando termine tu primer paseo aparecerá aquí.</small>
+           ${estado.paseoActivo ? '' : '<button class="boton" data-accion="reservar">Reservar mi primer paseo</button>'}</div>`}`,
+  };
+}
+
+function vistaDetalle() {
+  const h = estado.historial.find((x) => x.id === paseoVisto);
+  if (!h) return irA('paseos', 'atras');
+  const p = paseadorPorId(h.paseadorId);
+  return {
+    contenido: `
+      <p class="suave">${fecha(h.inicio)} · ${hora(h.inicio)} · ${limpiar(h.perros)}</p>
+      <div class="tarjeta">${fichaPaseador(p)}</div>
+      <div class="tarjeta">${htmlMapa(h.distrito)}<div style="margin-top:12px">${htmlCifras(h.minutos, h.km, 'En casa')}</div></div>
+      <div class="tarjeta">${htmlRecibo(h.lineas, h.total)}
+        <small style="margin-top:8px">${h.total > 0 ? 'Pago simulado con ' + nombreMetodo(h.metodoPago) : 'Cubierto por tu plan'}</small></div>
+      ${bloqueCalificacion(h)}`,
+    pie: h.calificacion
+      ? `<button class="boton" data-accion="repetir" data-valor="${p.id}">Reservar otra vez con ${p.nombre}</button>`
+      : botonCalificar(h),
+  };
+}
+
+function vistaPerfil() {
+  const u = estado.usuario;
+  if (!u) return irA('bienvenida', 'fundido');
+  const campo = (etiqueta, nombre, extra = '') =>
+    `<label class="campo">${etiqueta}<input class="entrada" name="${nombre}" value="${limpiar(u[nombre])}" autocomplete="off" ${extra}></label>`;
+  return {
+    contenido: `<h2>Mi perfil</h2>
+      <form data-form="perfil" novalidate>
+        <h3>Tutor</h3>
+        ${campo('Tu nombre', 'tutor', 'maxlength="24"')}
+        <label class="campo">Distrito<select class="entrada" name="distrito">${CONFIG.distritos.map((d) =>
+          `<option ${d.nombre === u.distrito ? 'selected' : ''}>${d.nombre}</option>`).join('')}</select></label>
+        <h3>Tu perro</h3>
+        ${campo('Nombre', 'perro', 'maxlength="18"')}
+        <div class="dos">${campo('Raza (opcional)', 'raza', 'maxlength="24"')}${campo('Edad en años', 'edad', 'inputmode="numeric" maxlength="2"')}</div>
+        ${campo('Segundo perro (opcional)', 'perro2', 'maxlength="18"')}
+        <button class="boton">Guardar cambios</button>
+      </form>
+      <div class="tarjeta"><strong>🎁 Tu código de referido: ${miCodigo()}</strong>
+        <small>Invita a un amigo: en la app real ambos reciben un descuento en su siguiente paseo.</small>
+        <button class="boton secundario" data-accion="copiarCodigo">Copiar código</button></div>
+      <div class="tarjeta"><strong>📅 Mi plan</strong>
+        <small>${tienePlan() ? `${estado.plan.nombre}: quedan ${estado.plan.restantes} de ${estado.plan.total} paseos.` : 'No tienes un plan activo.'}</small></div>
+      <button class="boton secundario" data-accion="chat" data-valor="soporte">🛟 Ayuda y soporte</button>
+      <button class="boton secundario" data-accion="instalar">📲 Instalar la app</button>
+      <button class="boton secundario" data-accion="compartir">🔗 Compartir Petxi</button>
+      <button class="boton peligro" data-accion="reiniciar">Reiniciar demo</button>
+      <p class="nota">${CONFIG.textos.notaDemo}.<br>Tus datos se guardan solo en este celular.</p>`,
+  };
+}
+
+const nombreMetodo = (id) => (CONFIG.metodosPago.find((m) => m.id === id) || CONFIG.metodosPago[0]).nombre;
+
+
+/* ---------- 4.7 Botones y formularios ---------- */
+let paseoVisto = null;     // id del paseo que se está mirando
+let borrador = { id: null, estrellas: 0, etiquetas: [], comentario: '' };   // calificación sin enviar
+let alConfirmar = null;    // qué hacer si el usuario responde "Sí"
+
+function reservar(tipoId, paseadorId = null) {
+  if (estado.paseoActivo) {
+    mostrarAviso('Ya tienes un paseo en curso', 'Termínalo antes de reservar otro.', '🐕');
+    return ACCIONES.abrirPaseo();
+  }
+  const r = reservaNueva();
+  if (tipoId) r.tipo = tipoId;
+  r.paseadorId = paseadorId;
+  if (tienePlan() && estado.plan.tipo === r.tipo) {
+    r.frecuencia = 'usarPlan';
+    r.dosPerros = estado.plan.dosPerros;
+  }
+  estado.reserva = r;
+  guardar();
+  irA('tipo');
+}
+
+// Si cambia el tipo, la frecuencia o el paseador, la negociación empieza de nuevo
+function reiniciarPrecio() {
+  estado.reserva.negociacion = null;
+  estado.reserva.oferta = CONFIG.negociacion.sugerido;
+}
+
+function actualizarReserva() { guardar(); render(); }
+
+function fijarOferta(valor) {
+  const { minimo, maximo } = CONFIG.negociacion;
+  estado.reserva.oferta = redondear(Math.min(maximo, Math.max(minimo, valor)));
+  guardar();
+  $('#monto').textContent = soles(estado.reserva.oferta);
+  $('#rango').value = estado.reserva.oferta;
+}
+
+function enviarPropuesta() {
+  const turno = { estado: 'esperando' };
+  estado.reserva.negociacion = turno;
+  actualizarReserva();
+  setTimeout(() => {
+    const r = estado.reserva;
+    if (r.negociacion !== turno) return;          // el usuario cambió algo mientras esperaba
+    const p = paseadorPorId(r.paseadorId);
+    // REGLA: acepta si la propuesta llega a su mínimo; si no, contraoferta con su mínimo
+    r.negociacion = r.oferta >= p.precioMinimo
+      ? { estado: 'aceptada', monto: r.oferta }
+      : { estado: 'contraoferta', monto: Math.min(p.precioMinimo, CONFIG.negociacion.maximo) };
+    guardar();
+    if (pantalla === 'precio') render();
+  }, CONFIG.negociacion.segundosRespuesta * 1000);
+}
+
+function crearPaseo() {
+  if (estado.paseoActivo) return;
+  const r = estado.reserva;
+  const { lineas, total } = calcularPrecio(r);
+  const plan = planPorId(r.frecuencia);
+
+  if (plan) {       // comprar un plan: este es el primer paseo del paquete
+    estado.plan = { id: plan.id, nombre: plan.nombre, tipo: r.tipo, total: plan.paseos, restantes: plan.paseos - 1, dosPerros: r.dosPerros };
+  } else if (r.frecuencia === 'usarPlan') {
+    estado.plan.restantes -= 1;
+  }
+  estado.paseoActivo = {
+    id: Date.now(), creado: Date.now(), fase: 'encamino',   // encamino → recogido → envivo → terminado
+    tipo: r.tipo, frecuencia: r.frecuencia, dosPerros: r.dosPerros, perros: nombresPerros(r.dosPerros),
+    paseadorId: r.paseadorId, distrito: estado.usuario.distrito,
+    lineas, total, metodoPago: r.metodoPago, codigo: r.codigo,
+    horaRecojo: null, inicio: null, eventosAvisados: 0,
+  };
+  estado.chats.paseador = [];
+  estado.reserva = reservaNueva();
+  guardar();
+}
+
+function cancelarPaseo() {
+  const p = estado.paseoActivo;
+  if (!p || p.fase !== 'encamino') return cerrarCapa();
+  if (p.frecuencia === 'usarPlan' && estado.plan) estado.plan.restantes += 1;   // devuelve el paseo al plan
+  else if (planPorId(p.frecuencia)) estado.plan = null;                         // anula la compra del plan
+  estado.paseoActivo = null;
+  guardar();
+  irA('inicio', 'atras');
+  avisar('Reserva cancelada', 'No se realizó ningún cobro (demo).', 'ℹ️');
+}
+
+// Cada botón tiene data-accion="nombre"; aquí está lo que hace cada nombre
+const ACCIONES = {
+  atras: volver,
+  pestana: (nombre) => irA(nombre, 'fundido'),
+  empezar: () => irA(estado.usuario ? 'inicio' : 'registro'),
+  reservar: (tipoId) => reservar(tipoId),
+  repetir: (paseadorId) => reservar(null, paseadorId),
+
+  dosPerros() {
+    const r = estado.reserva;
+    if (r.frecuencia === 'usarPlan') return mostrarAviso('Tu plan define cuántos perros pasean', 'Elige "Un solo paseo" para cambiarlo.', 'ℹ️');
+    r.dosPerros = !r.dosPerros;
+    actualizarReserva();
+  },
+  elegirTipo(id) {
+    const r = estado.reserva;
+    if (r.tipo === id) return;
+    r.tipo = id;
+    r.bozal = false;
+    const planNoSirve = r.frecuencia === 'usarPlan' && estado.plan.tipo !== id;
+    if (planNoSirve || (planPorId(r.frecuencia) && !tipoPorId(id).permitePlanes)) r.frecuencia = 'ocasional';
+    reiniciarPrecio();
+    actualizarReserva();
+  },
+  elegirFrecuencia(id) {
+    const r = estado.reserva;
+    r.frecuencia = id;
+    if (id === 'usarPlan') { r.dosPerros = estado.plan.dosPerros; r.codigo = ''; }
+    reiniciarPrecio();
+    actualizarReserva();
+  },
+  bozal() { estado.reserva.bozal = !estado.reserva.bozal; actualizarReserva(); },
+  continuarTipo() {
+    const r = estado.reserva;
+    if (r.dosPerros && !estado.usuario.perro2.trim()) return mostrarAviso('Escribe el nombre de tu segundo perro', '', '⚠️');
+    if (tipoPorId(r.tipo).requiereBozal && !r.bozal) return mostrarAviso('Confirma el uso de bozal para continuar', '', '⚠️');
+    irA('paseador');
+  },
+  elegirPaseador(id) {
+    if (estado.reserva.paseadorId !== id) reiniciarPrecio();
+    estado.reserva.paseadorId = id;
+    actualizarReserva();
+  },
+  continuarPaseador: () => irA('precio'),
+  ajustar: (direccion) => fijarOferta(estado.reserva.oferta + Number(direccion) * CONFIG.negociacion.paso),
+  enviarPropuesta,
+  aceptarContraoferta() {
+    const { monto } = estado.reserva.negociacion;
+    estado.reserva.negociacion = { estado: 'aceptada', monto };
+    actualizarReserva();
+  },
+  otraPropuesta() { estado.reserva.negociacion = null; actualizarReserva(); },
+  continuarPrecio: () => irA('pago'),
+  metodoPago(id) { estado.reserva.metodoPago = id; actualizarReserva(); },
+  quitarCodigo() { estado.reserva.codigo = ''; actualizarReserva(); },
+  confirmar() {
+    abrirCapa('<div class="cargando"></div><strong>Confirmando tu reserva…</strong><small>Pago simulado</small>', 'modal', true);
+    const sesion = estado;
+    setTimeout(() => {
+      if (sesion !== estado || estado.paseoActivo) return;
+      crearPaseo();
+      irA('recojo');
+    }, 1400);
+  },
+
+  abrirPaseo() {
+    if (estado.paseoActivo) irA(estado.paseoActivo.fase === 'envivo' ? 'envivo' : 'recojo');
+  },
+  verEnVivo() {
+    const p = estado.paseoActivo;
+    if (!p || p.fase === 'encamino') return;
+    if (p.fase === 'recogido') { p.fase = 'envivo'; p.inicio = Date.now(); guardar(); }
+    irA('envivo');
+  },
+  cancelarPaseo: () => preguntar('¿Cancelar la reserva?', 'Puedes cancelar sin costo antes del recojo.', 'Sí, cancelar', cancelarPaseo),
+
+  verDetalle(id) { paseoVisto = Number(id); irA('detalle'); },
+  estrella(n) { borrador.estrellas = Number(n); render(); },
+  etiqueta(texto) {
+    borrador.etiquetas = borrador.etiquetas.includes(texto)
+      ? borrador.etiquetas.filter((t) => t !== texto) : [...borrador.etiquetas, texto];
+    render();
+  },
+  enviarCalificacion(id) {
+    const h = estado.historial.find((x) => x.id === Number(id));
+    if (!h || !borrador.estrellas) return;
+    Object.assign(h, { calificacion: borrador.estrellas, etiquetas: borrador.etiquetas, comentario: borrador.comentario.trim() });
+    guardar();
+    irA('paseos');
+    avisar('¡Gracias por calificar!', 'Tu opinión ayuda a otros tutores.', '⭐');
+  },
+
+  verAvisos,
+  cerrarAviso: () => ($('#avisos').innerHTML = ''),
+  cerrarCapa,
+  confirmarSi() { const funcion = alConfirmar; cerrarCapa(); if (funcion) funcion(); },
+  chat: abrirChat,
+  respuestaRapida: (texto) => enviarMensaje(texto),
+  instalar: verInstalar,
+  ocultarInstalar() { estado.ocultarInstalar = true; actualizarReserva(); },
+  async copiarCodigo() {
+    try { await navigator.clipboard.writeText(miCodigo()); mostrarAviso('Código copiado', miCodigo(), '📋'); }
+    catch { mostrarAviso('Tu código es', miCodigo(), '📋'); }
+  },
+  async compartir() {
+    const url = location.href.split(/[?#]/)[0];
+    try {
+      if (navigator.share) await navigator.share({ title: 'Petxi', text: CONFIG.textos.eslogan, url });
+      else { await navigator.clipboard.writeText(url); mostrarAviso('Link copiado', url, '🔗'); }
+    } catch { /* el usuario cerró el menú de compartir */ }
+  },
+  reiniciar: () => preguntar('¿Reiniciar la demo?', 'Se borrarán el perfil, el historial y las calificaciones de este celular.', 'Sí, reiniciar', () => {
+    try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+    estado = estadoInicial();
+    paseoVisto = null;
+    borrador = { id: null, estrellas: 0, etiquetas: [], comentario: '' };
+    $('#avisos').innerHTML = '';
+    irA('bienvenida', 'fundido');
+  }),
+};
+
+const FORMULARIOS = {
+  registro(datos) {
+    const tutor = datos.get('tutor').trim();
+    const perro = datos.get('perro').trim();
+    const distrito = datos.get('distrito');
+    if (!tutor || !perro || !distrito) {
+      $('#error-form').textContent = 'Completa tu nombre, el de tu perro y elige un distrito.';
+      return;
+    }
+    estado.usuario = { tutor, perro, distrito, perro2: '', raza: '', edad: '' };
+    guardar();
+    irA('inicio');
+    avisar(`¡Listo, ${tutor}!`, `Ya puedes reservar el primer paseo de ${perro}.`, '🎉');
+  },
+  referido(datos) {
+    const codigo = datos.get('codigo').trim().toUpperCase();
+    const validos = CONFIG.precios.codigosReferido.map((c) => c.toUpperCase());
+    let error = '';
+    if (!codigo) error = 'Escribe un código';
+    else if (codigo === miCodigo()) error = 'No puedes usar tu propio código';
+    else if (!validos.includes(codigo)) error = 'Ese código no existe';
+    else if (estado.historial.some((h) => h.codigo === codigo)) error = 'Ya usaste ese código';
+    if (error) return mostrarAviso(error, '', '⚠️');
+    estado.reserva.codigo = codigo;
+    actualizarReserva();
+    mostrarAviso('¡Código aplicado!', `Descuento de ${soles(CONFIG.precios.descuentoReferido)}`, '🎁');
+  },
+  perfil(datos) {
+    const nuevo = Object.fromEntries([...datos].map(([clave, valor]) => [clave, valor.trim()]));
+    if (!nuevo.tutor || !nuevo.perro) return mostrarAviso('Tu nombre y el de tu perro son obligatorios', '', '⚠️');
+    Object.assign(estado.usuario, nuevo);
+    guardar();
+    render();
+    mostrarAviso('Cambios guardados', '', '✅');
+  },
+  mensaje(datos, formulario) {
+    enviarMensaje(datos.get('texto'));
+    formulario.reset();
+  },
+};
+
+// Un solo "oyente" para todos los botones, formularios y campos de la app
+document.addEventListener('click', (evento) => {
+  const boton = evento.target.closest('[data-accion]');
+  if (boton && !boton.disabled) ACCIONES[boton.dataset.accion]?.(boton.dataset.valor);
+});
+document.addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  const formulario = evento.target;
+  FORMULARIOS[formulario.dataset.form]?.(new FormData(formulario), formulario);
+});
+document.addEventListener('input', (evento) => {
+  const { campo } = evento.target.dataset;
+  const { value } = evento.target;
+  if (campo === 'comentario') borrador.comentario = value;
+  if (campo === 'perro2') { estado.usuario.perro2 = value; guardar(); }
+  if (campo === 'oferta') fijarOferta(Number(value));
+});
+
+
+/* ---------- 4.8 Motor del paseo y mapa ---------- */
+// El avance va de 0 a 1 y se calcula con la HORA de inicio: si cierras la app, sigue bien
+const avanceDe = (p) => Math.min(1, (Date.now() - p.inicio) / (CONFIG.demo.duracionPaseoSegundos * 1000));
+const eventosHasta = (avance) => CONFIG.eventosPaseo.filter((e) => avance >= e.en);
+
+function datosPaseo(p) {
+  return {
+    perro: p.perros, paseador: paseadorPorId(p.paseadorId).nombre,
+    parque: parqueDe(p.distrito), hora: p.horaRecojo ? hora(p.horaRecojo) : '',
+  };
+}
+
+// Coloca al perro según el avance: 0 = salida, 1 = llegada
+function moverPerro(avance) {
+  const ruta = $('#ruta');
+  if (!ruta) return;
+  const largo = ruta.getTotalLength();                    // 1) longitud total de la ruta
+  const punto = ruta.getPointAtLength(largo * avance);    // 2) punto (x, y) a esa distancia
+  $('#marcador').setAttribute('transform', `translate(${punto.x} ${punto.y})`);  // 3) mover el perro
+  const trazo = $('#recorrido');                          // 4) pintar lo ya caminado
+  trazo.style.strokeDasharray = largo;
+  trazo.style.strokeDashoffset = largo * (1 - avance);
+}
+
+let animacionMapa = null;
+function animarMapa() {
+  cancelAnimationFrame(animacionMapa);
+  const cuadro = () => {
+    const p = estado.paseoActivo;
+    if (pantalla !== 'envivo' || !p) return;
+    const avance = avanceDe(p);
+    const eventos = eventosHasta(avance);
+    moverPerro(avance);
+    $('#dato-tiempo').textContent = Math.floor(avance * CONFIG.demo.minutosSimulados) + ' min';
+    $('#dato-km').textContent = (avance * CONFIG.demo.kmSimulados).toFixed(1) + ' km';
+    $('#dato-estado').textContent = eventos.length ? eventos[eventos.length - 1].estado : 'Paseando';
+    $('#barra-avance').style.width = (avance * 100) + '%';
+
+    const bitacora = $('#bitacora');
+    if (bitacora.children.length !== eventos.length) {
+      bitacora.innerHTML = eventos.map((e) => `<li><span>${limpiar(rellenar(e.texto, datosPaseo(p)))}</span>
+        <time>${hora(p.inicio + e.en * CONFIG.demo.minutosSimulados * 60000)}</time></li>`).reverse().join('');
+    }
+    animacionMapa = requestAnimationFrame(cuadro);        // repite en el siguiente cuadro
+  };
+  cuadro();
+}
+
+// Se ejecuta 4 veces por segundo y hace avanzar el paseo aunque estés en otra pantalla
+function motor() {
+  const p = estado.paseoActivo;
+  if (!p) return;
+
+  if (p.fase === 'encamino' && Date.now() - p.creado >= CONFIG.demo.segundosEnCamino * 1000) {
+    p.fase = 'recogido';
+    p.horaRecojo = Date.now();
+    guardar();
+    const datos = datosPaseo(p);
+    avisar(rellenar(p.dosPerros ? CONFIG.textos.recojoDosPerros : CONFIG.textos.recojoUnPerro, datos),
+           rellenar(CONFIG.textos.detalleRecojo, datos) + ' · GPS activado', '🔔');
+    if (['recojo', 'inicio', 'paseos'].includes(pantalla)) render(pantalla === 'recojo' ? 'fundido' : '');
+  }
+
+  if (p.fase === 'envivo') {
+    const eventos = eventosHasta(avanceDe(p));
+    while (p.eventosAvisados < eventos.length) {
+      const e = eventos[p.eventosAvisados++];
+      if (e.avisar) avisar(rellenar(e.texto, datosPaseo(p)), `${p.perros} · ${paseadorPorId(p.paseadorId).nombre}`);
+      else guardar();
+    }
+    // Espera un momento al llegar, para que se vea "En casa"
+    if (Date.now() - p.inicio >= (CONFIG.demo.duracionPaseoSegundos + 1.2) * 1000) finalizarPaseo();
+  }
+}
+
+function finalizarPaseo() {
+  const p = estado.paseoActivo;
+  const registro = {
+    ...p, fase: 'terminado', minutos: CONFIG.demo.minutosSimulados, km: CONFIG.demo.kmSimulados,
+    calificacion: 0, etiquetas: [], comentario: '',
+  };
+  estado.historial.unshift(registro);     // al inicio de la lista
+  estado.paseoActivo = null;
+  guardar();
+  if (pantalla === 'envivo' || pantalla === 'recojo') {
+    paseoVisto = registro.id;
+    pantalla = 'fin';
+    render('adelante');
+  } else if (pantalla === 'inicio' || pantalla === 'paseos') {
+    render();
+  }
+  avisar('Paseo finalizado', `${p.perros}: de vuelta en casa. ¡Califica el servicio!`, '✅');
+}
+
+
+/* ---------- 4.9 Avisos, ventanas y chat ---------- */
+let relojAviso = null;
+function mostrarAviso(titulo, detalle = '', simbolo = '🐾') {
+  $('#avisos').innerHTML = `<button class="aviso" data-accion="cerrarAviso"><span class="aviso-icono">${simbolo}</span>
+    <span><strong>${limpiar(titulo)}</strong>${detalle ? `<small>${limpiar(detalle)}</small>` : ''}</span></button>`;
+  clearTimeout(relojAviso);
+  relojAviso = setTimeout(() => { $('#avisos').innerHTML = ''; }, 3200);
+}
+
+// Notificación que además queda guardada en la campana
+function avisar(titulo, detalle, simbolo = '🐾') {
+  estado.avisos.unshift({ titulo, detalle, simbolo, hora: Date.now(), leido: false });
+  estado.avisos = estado.avisos.slice(0, 30);
+  guardar();
+  mostrarAviso(titulo, detalle, simbolo);
+  const contador = $('#contador');
+  if (contador) {
+    contador.textContent = estado.avisos.filter((a) => !a.leido).length;
+    contador.hidden = false;
+  }
+}
+
+function abrirCapa(html, clase = 'hoja', bloqueada = false) {
+  const capa = $('#capa');
+  capa.hidden = false;
+  capa.dataset.bloqueada = bloqueada ? 'si' : '';
+  capa.innerHTML = `<div class="fondo" ${bloqueada ? '' : 'data-accion="cerrarCapa"'}></div>
+    <div class="${clase}" role="dialog" aria-modal="true">${html}</div>`;
+}
+function cerrarCapa() {
+  $('#capa').hidden = true;
+  $('#capa').innerHTML = '';
+  chatAbierto = null;
+}
+const tituloHoja = (titulo) => `<div class="fila separada"><h2>${titulo}</h2>
+  <button class="icono-boton" data-accion="cerrarCapa" aria-label="Cerrar">${ICONOS.cerrar}</button></div>`;
+
+function preguntar(titulo, detalle, textoSi, funcion) {
+  alConfirmar = funcion;
+  abrirCapa(`<h2>${titulo}</h2><p>${detalle}</p>
+    <button class="boton" data-accion="confirmarSi">${textoSi}</button>
+    <button class="boton secundario" data-accion="cerrarCapa">No, volver</button>`, 'modal');
+}
+
+function verAvisos() {
+  $('#avisos').innerHTML = '';
+  abrirCapa(tituloHoja('Notificaciones') + (estado.avisos.length
+    ? `<ul class="lista">${estado.avisos.map((a) => `<li><span class="aviso-icono">${a.simbolo}</span>
+        <span><strong>${limpiar(a.titulo)}</strong><small>${limpiar(a.detalle)}</small><small>${fecha(a.hora)} · ${hora(a.hora)}</small></span></li>`).join('')}</ul>`
+    : '<p>Aún no tienes notificaciones.</p>'));
+  estado.avisos.forEach((a) => { a.leido = true; });
+  guardar();
+  const contador = $('#contador');
+  if (contador) contador.hidden = true;
+}
+
+function verInstalar() {
+  abrirCapa(`${tituloHoja('Instalar Petxi')}
+    <strong>📱 En iPhone (Safari)</strong>
+    <ol><li>Abre este link en <b>Safari</b>.</li>
+      <li>Toca <b>Compartir</b> (si no lo ves, toca primero <b>⋯</b> junto a la dirección).</li>
+      <li>Elige <b>Agregar a inicio</b> (o «Añadir a pantalla de inicio»).</li>
+      <li>Deja activado <b>Abrir como app web</b> y toca <b>Agregar</b>.</li></ol>
+    <strong>🤖 En Android (Chrome)</strong>
+    <ol><li>Toca el menú <b>⋮</b>.</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li></ol>
+    <small>La app instalada guarda sus datos aparte: regístrate desde el ícono.</small>`);
+}
+
+let chatAbierto = null;                 // 'paseador', 'soporte' o null
+const escribiendo = {};
+
+function datosChat() {
+  const u = estado.usuario || { tutor: '', perro: 'tu perro', distrito: '' };
+  const p = estado.paseoActivo;
+  return {
+    tutor: u.tutor, perro: p ? p.perros : u.perro,
+    paseador: p ? paseadorPorId(p.paseadorId).nombre : 'tu paseador',
+    parque: parqueDe(p ? p.distrito : u.distrito),
+  };
+}
+
+function abrirChat(canal) {
+  if (canal === 'paseador' && !estado.paseoActivo) canal = 'soporte';
+  if (!estado.chats[canal].length) {
+    estado.chats[canal].push({ de: 'otro', texto: rellenar(CONFIG.chat[canal].saludo, datosChat()) });
+    guardar();
+  }
+  const pestana = (id, nombre) => `<button class="${id === canal ? 'activo' : ''}" data-accion="chat" data-valor="${id}">${nombre}</button>`;
+  abrirCapa(`
+    <div class="fila"><div class="pestanas">${estado.paseoActivo ? pestana('paseador', datosChat().paseador) : ''}${pestana('soporte', 'Soporte Petxi')}</div>
+      <button class="icono-boton" data-accion="cerrarCapa" aria-label="Cerrar">${ICONOS.cerrar}</button></div>
+    <div class="mensajes" id="mensajes" aria-live="polite"></div>
+    <div class="rapidas">${CONFIG.chat[canal].rapidas.map((t) =>
+      `<button data-accion="respuestaRapida" data-valor="${t}">${t}</button>`).join('')}</div>
+    <form data-form="mensaje" class="en-linea">
+      <input class="entrada" name="texto" maxlength="200" autocomplete="off" placeholder="Escribe un mensaje" aria-label="Mensaje">
+      <button class="boton">Enviar</button></form>`, 'hoja chat');
+  chatAbierto = canal;
+  pintarMensajes();
+}
+
+function pintarMensajes() {
+  const caja = $('#mensajes');
+  if (!caja || !chatAbierto) return;
+  caja.innerHTML = estado.chats[chatAbierto].map((m) => `<div class="msg ${m.de}">${limpiar(m.texto)}</div>`).join('')
+    + (escribiendo[chatAbierto] ? '<div class="msg puntos"><i></i><i></i><i></i></div>' : '');
+  caja.scrollTop = caja.scrollHeight;
+}
+
+function enviarMensaje(texto) {
+  const canal = chatAbierto;
+  texto = texto.trim();
+  if (!canal || !texto) return;
+  estado.chats[canal].push({ de: 'yo', texto });
+  escribiendo[canal] = true;
+  guardar();
+  pintarMensajes();
+
+  const sesion = estado;
+  const datos = datosChat();
+  setTimeout(() => {
+    escribiendo[canal] = false;
+    if (sesion !== estado) return;       // se reinició la demo
+    const guion = CONFIG.chat[canal];
+    const mensaje = sinTildes(texto);
+    const regla = guion.reglas.find((r) => r.palabras.some((palabra) => mensaje.includes(palabra)));
+    const respuesta = rellenar(regla ? regla.respuesta : guion.porDefecto, datos);
+    estado.chats[canal].push({ de: 'otro', texto: respuesta });
+    guardar();
+    if (chatAbierto === canal) pintarMensajes();
+    else avisar('Nuevo mensaje', respuesta, '💬');
+  }, 1200);
+}
+
+
+/* ---------- 4.10 Arranque ---------- */
+// Ícono de la app dibujado con código (lo usa Android y la pestaña del navegador)
+function iconoPNG(lado) {
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = lado;
+  const c = lienzo.getContext('2d');
+  c.fillStyle = CONFIG.colores.marino;
+  c.fillRect(0, 0, lado, lado);
+  c.fillStyle = CONFIG.colores.azul;
+  c.scale(lado / 100, lado / 100);
+  HUELLA.posiciones.forEach(([x, y, giro]) => {
+    c.save();
+    c.translate(x, y); c.rotate(giro * Math.PI / 180); c.scale(.46, .46); c.translate(-50, -50);
+    c.fill(new Path2D(HUELLA.almohadilla));
+    HUELLA.dedos.forEach(([dx, dy, rx, ry, g]) => {
+      c.beginPath(); c.ellipse(dx, dy, rx, ry, g * Math.PI / 180, 0, Math.PI * 2); c.fill();
+    });
+    c.restore();
+  });
+  return lienzo.toDataURL('image/png');
+}
+
+function agregarEnlace(rel, href) {
+  const enlace = document.createElement('link');
+  enlace.rel = rel;
+  enlace.href = href;
+  document.head.appendChild(enlace);
+}
+
+// "Manifiesto": lo que Android necesita para instalar la web como app
+function prepararInstalacion() {
+  agregarEnlace('icon', iconoPNG(64));
+  const url = location.href.split(/[?#]/)[0];
+  if (esIOS() || !url.startsWith('http')) return;    // el iPhone usa las etiquetas <meta> de arriba
+  const manifiesto = {
+    name: 'Petxi', short_name: 'Petxi', start_url: url, scope: new URL('./', url).href,
+    display: 'standalone', orientation: 'portrait',
+    background_color: CONFIG.colores.marino, theme_color: CONFIG.colores.marino,
+    icons: [192, 512].map((n) => ({ src: iconoPNG(n), sizes: `${n}x${n}`, type: 'image/png' })),
+  };
+  agregarEnlace('manifest', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifiesto)));
+}
+
+// Botón "atrás" de Android: retrocede dentro de la app en vez de cerrarla
+document.addEventListener('click', () => history.pushState(null, ''), { once: true });
+window.addEventListener('popstate', () => {
+  if (!$('#capa').hidden) { if (!$('#capa').dataset.bloqueada) cerrarCapa(); }
+  else if (PANTALLAS[pantalla].atras) volver();
+  else return;
+  history.pushState(null, '');
+});
+
+// Dos ajustes para iPhone: que los botones "se hundan" al tocarlos
+// y que la pantalla regrese a su sitio al cerrar el teclado
+document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener('focusout', () => window.scrollTo(0, 0));
+
+$('#menu').innerHTML = [['inicio', 'Inicio'], ['paseos', 'Mis paseos'], ['perfil', 'Perfil']]
+  .map(([id, nombre]) => `<button data-accion="pestana" data-valor="${id}">${ICONOS[id]}<span>${nombre}</span></button>`).join('');
+prepararInstalacion();
+irA(estado.usuario ? 'inicio' : 'bienvenida', 'fundido');
+setInterval(motor, 250);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) motor(); });
+</script>
+</body>
+</html>
